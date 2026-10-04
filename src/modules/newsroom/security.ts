@@ -22,12 +22,13 @@ export function tokenDigest(token: string): string { return createHash("sha256")
 
 export function sameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
-  if (!origin) return false;
   try {
-    const submitted = new URL(origin);
     const target = new URL(request.url);
     const host = request.headers.get("host") ?? target.host;
     const protocol = request.headers.get("x-forwarded-proto") ?? target.protocol.replace(":", "");
-    return submitted.host === host && submitted.protocol === `${protocol}:`;
+    const expected = `${protocol}://${host}`;
+    if (origin) return new URL(origin).origin === expected;
+    const referer = request.headers.get("referer");
+    return request.headers.get("sec-fetch-site") === "same-origin" && Boolean(referer) && new URL(referer!).origin === expected;
   } catch { return false; }
 }

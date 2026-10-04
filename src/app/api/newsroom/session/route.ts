@@ -10,7 +10,7 @@ const loginSchema = z.object({ email: z.email().max(254), password: z.string().m
 const dummyHash = hashPassword("unused-login-timing-placeholder");
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request)) return new Response("Invalid origin", { status: 403 });
+  if (!sameOrigin(request)) return NextResponse.redirect(new URL("/newsroom/sign-in?error=origin", request.url), { status: 303 });
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.includes("application/x-www-form-urlencoded")) return new Response("Invalid request", { status: 415 });
   const raw = await request.text();
