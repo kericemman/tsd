@@ -20,15 +20,25 @@ export async function verifyPassword(password: string, encoded: string): Promise
 export function newSessionToken(): string { return randomBytes(32).toString("base64url"); }
 export function tokenDigest(token: string): string { return createHash("sha256").update(token).digest("hex"); }
 
-export function sameOrigin(request: Request): boolean {
+function isLoopback(hostname: string): boolean { return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]"; }
+
+export function sameOrigin(request: Request, environment = process.env.NODE_ENV): boolean {
   const origin = request.headers.get("origin");
   try {
     const target = new URL(request.url);
     const host = request.headers.get("host") ?? target.host;
     const protocol = request.headers.get("x-forwarded-proto") ?? target.protocol.replace(":", "");
-    const expected = `${protocol}://${host}`;
-    if (origin) return new URL(origin).origin === expected;
+    const expected = environment === "production" ? `${protocol}://${host}` : target.origin;
+    const matches = (value: string) => {
+      const submitted = new URL(value);
+      if (submitted.origin === expected) return true;
+      const destination = new URL(expected);
+      return environment !== "production" && submitted.protocol === "http:" && destination.protocol === "http:" && submitted.port === destination.port && isLoopback(submitted.hostname) && isLoopback(destination.hostname);
+    };
+    if (origin && origin !== "null") return matches(origin);
     const referer = request.headers.get("referer");
-    return request.headers.get("sec-fetch-site") === "same-origin" && Boolean(referer) && new URL(referer!).origin === expected;
+    if (request.headers.get("sec-fetch-site") !== "same-origin") return false;
+    if (referer) return matches(referer);
+    return environment !== "production" && isLoopback(target.hostname);
   } catch { return false; }
 }
