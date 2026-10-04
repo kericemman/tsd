@@ -175,6 +175,10 @@ button, input, select, textarea { font: inherit; }
 .newsroom-top { display: flex; justify-content: space-between; gap: 2rem; align-items: flex-start; border-bottom: 1px solid #ccd7da; padding-bottom: 1.5rem; margin-bottom: 2rem; }
 .newsroom-top a, .newsroom-shell a { color: #075c59; }
 .newsroom-actions { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.newsroom-save-state { display: inline-flex; align-items: center; gap: .45rem; color: #53656d; font-size: .8rem; font-weight: 750; }
+.newsroom-save-state::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: #b77924; }
+.newsroom-save-state[data-state="saved"]::before { background: #157b66; }
+.newsroom-save-state[data-state="saving"]::before { background: #487b9b; }
 .newsroom-button, .newsroom-shell button[type="button"], .newsroom-shell button[type="submit"], .newsroom-signin button { display: inline-block; border: 1px solid #075c59; background: #075c59; color: white; border-radius: .3rem; padding: .65rem 1rem; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
 .newsroom-shell button:disabled { opacity: .5; cursor: not-allowed; }
 .newsroom-queues { display: flex; flex-wrap: wrap; gap: .45rem; }
@@ -192,8 +196,10 @@ button, input, select, textarea { font: inherit; }
 .newsroom-panel input, .newsroom-panel select, .newsroom-panel textarea, .newsroom-signin input { width: 100%; border: 1px solid #9daeb1; border-radius: .25rem; background: white; color: #172b3b; padding: .65rem; font: inherit; font-weight: 400; }
 .newsroom-field-row { display: flex; gap: .7rem; flex-wrap: wrap; align-items: end; }
 .newsroom-field-row label { flex: 1 1 180px; }
-.newsroom-toolbar { display: flex; gap: .35rem; flex-wrap: wrap; margin-bottom: .5rem; }
-.newsroom-toolbar button { padding: .4rem .65rem !important; font-size: .8rem !important; }
+.newsroom-toolbar { display: flex; gap: .45rem; flex-wrap: wrap; margin-bottom: .75rem; padding: .55rem; border: 1px solid #d8e1e2; border-radius: .45rem; background: #f7faf9; }
+.newsroom-shell .newsroom-toolbar button { min-height: 40px; padding: .5rem .7rem; border: 1px solid #c9d9d7; border-radius: .3rem; background: #fff; color: #234954; font-size: .78rem; font-weight: 750; }
+.newsroom-shell .newsroom-toolbar button:hover:not(:disabled) { border-color: #0b756c; background: #e9f5f1; color: #075c59; }
+.newsroom-shell .newsroom-toolbar button:focus-visible { outline: 3px solid #078c86; outline-offset: 2px; }
 .newsroom-tiptap .tiptap { min-height: 280px; padding: 1rem; border: 1px solid #9daeb1; border-radius: .25rem; font-family: var(--font-editorial); font-size: 1.15rem; line-height: 1.6; }
 .newsroom-tiptap .tiptap:focus-visible { outline: 3px solid #078c86; outline-offset: 2px; }
 .newsroom-tiptap .tiptap p { margin: 0 0 1rem; }
