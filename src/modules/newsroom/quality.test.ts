@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { newDraft } from "./story";
+import { newDraft, type StoryRecord } from "./story";
 import { storyInputSchema } from "./story";
 import { checkStoryQuality } from "./quality";
 
@@ -28,6 +28,12 @@ test("unsupported claim, missing citation and uncleared image block review", () 
   assert.ok(codes.includes("unsupported_claim"));
   assert.ok(codes.includes("uncited_paragraph"));
   assert.ok(codes.includes("media_rights"));
+});
+
+test("an emptied TipTap paragraph blocks review without crashing the editor", () => {
+  const story = draft();
+  story.document = { type: "doc", content: [{ type: "paragraph" } as StoryRecord["document"]["content"][number]] };
+  assert.ok(checkStoryQuality(story).some((issue) => issue.code === "empty_body"));
 });
 
 test("editorial input rejects executable source URLs and invented bylines", () => {

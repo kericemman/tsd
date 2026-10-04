@@ -7,6 +7,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { categories } from "@/modules/publication/categories";
 import type { StaffRole } from "@/modules/newsroom/policy";
 import { checkStoryQuality } from "@/modules/newsroom/quality";
+import { blockPreview } from "@/modules/newsroom/editor-preview";
 import type { EditorDocument, StoryInput, StoryRecord } from "@/modules/newsroom/story";
 
 type AuditItem = { action: string; at: string; reason?: string };
@@ -17,12 +18,6 @@ function initialInput(story?: StoryRecord): StoryInput {
   return story ? { slug: story.slug, headline: story.headline, standfirst: story.standfirst, type: story.type, category: story.category, authorName: story.authorName, document: story.document, sources: story.sources, citations: story.citations, claims: story.claims, hero: story.hero } : {
     slug: "", headline: "", standfirst: "", type: "news", category: "ai", authorName: "TDAG News Team", document: emptyDocument, sources: [], citations: [], claims: [],
   };
-}
-
-function blockPreview(node: EditorDocument["content"][number]): string {
-  if (node.type === "paragraph" || node.type === "heading") return node.content.map((part) => part.text).join("").slice(0, 100);
-  if (node.type === "blockquote") return node.content.map((line) => line.content.map((part) => part.text).join("")).join(" ").slice(0, 100);
-  return node.content.map((item) => item.content.map((line) => line.content.map((part) => part.text).join("")).join(" ")).join(" ").slice(0, 100);
 }
 
 export function NewsroomEditor({ story, actorRole, history = [] }: Props) {

@@ -4,7 +4,7 @@ export type QualityIssue = { code: string; message: string; blocking: boolean };
 
 export function checkStoryQuality(story: StoryRecord): QualityIssue[] {
   const issues: QualityIssue[] = [];
-  if (!story.document.content.some((node) => node.type === "paragraph" && node.content.some((part) => part.text.trim()))) issues.push({ code: "empty_body", message: "Add at least one substantive paragraph.", blocking: true });
+  if (!story.document.content.some((node) => node.type === "paragraph" && node.content?.some((part) => part.text.trim()))) issues.push({ code: "empty_body", message: "Add at least one substantive paragraph.", blocking: true });
   if (!story.sources.length) issues.push({ code: "no_sources", message: "Attach at least one source.", blocking: true });
   const sourceIds = new Set(story.sources.map((source) => source.id));
   for (const source of story.sources) {
