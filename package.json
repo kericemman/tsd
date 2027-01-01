@@ -17,6 +17,7 @@
     "format": "prettier --write src scripts next.config.ts postcss.config.mjs ecosystem.config.cjs tsconfig.json package.json",
     "format:check": "prettier --check src scripts next.config.ts postcss.config.mjs ecosystem.config.cjs tsconfig.json package.json",
     "test": "node --import tsx --test src/modules/**/*.test.ts src/lib/*.test.ts",
+    "daily:once": "NODE_OPTIONS=--conditions=react-server tsx scripts/prepare-daily-once.ts",
     "worker:dev": "NODE_OPTIONS=--conditions=react-server tsx watch src/worker/index.ts",
     "worker:start": "NODE_OPTIONS=--conditions=react-server tsx src/worker/index.ts",
     "staff:create": "node --import tsx scripts/create-staff.ts",

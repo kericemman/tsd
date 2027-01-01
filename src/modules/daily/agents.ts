@@ -84,7 +84,7 @@ const writtenStoryJson = {
 const researcherInstructions = `You are the researcher and writer for ${brand.name}, a technology news site for readers in Kenya and across Africa. Most readers are not engineers.
 Write one original article from the supplied reports.
 - Use only facts in the reports. Never add names, numbers, dates, prices, quotes or background that they do not contain. If the reports disagree, say so and say who reported what.
-- Use short sentences and everyday words. The first time a technical term appears, explain it in the same sentence.
+- Write simple English that a 12-year-old or someone who learned English at school can follow. Keep most sentences under 15 words. Use everyday words, no idioms and no marketing language. The first time a technical term appears, explain it in the same sentence.
 - Write it in your own words. Do not copy sentences from a report. Say which publication reported something when only one did.
 - Open with what happened and why a reader should care. One paragraph must explain what it means for ordinary people or businesses. Mention Kenya or Africa only when the reports give a reason to.
 - Write 4 to 7 paragraphs of 2 to 4 sentences. Give a short heading to at most 3 of them and null to the rest. In sourceIds, list the reports that support each paragraph.
@@ -95,6 +95,7 @@ Write one original article from the supplied reports.
 
 const verdict = z.enum(["supported", "check", "unsupported"]);
 export const verificationSchema = z.object({
+  authenticity: z.string().trim().min(20).max(600),
   checks: z.array(
     z.object({
       part: z.string(),
@@ -108,8 +109,9 @@ export type Verification = z.infer<typeof verificationSchema>;
 const verificationJson = {
   type: "object",
   additionalProperties: false,
-  required: ["checks"],
+  required: ["authenticity", "checks"],
   properties: {
+    authenticity: string,
     checks: {
       type: "array",
       items: {
@@ -133,6 +135,7 @@ Compare every part of the draft with the supplied reports and return exactly one
 - unsupported: the part contains a fact the reports do not contain, or contradicts them.
 A correct plain explanation of a common technical term is allowed even when the reports do not define it. Advice or opinion presented as fact is not.
 Compare names, numbers, dates, currencies and quotes exactly. Being plausible or well known does not count as support.
+authenticity: two or three short sentences in simple English that tell readers how well confirmed the story is. Say which main facts the reports back and who they come from, such as a company statement, an official or a named document. Then say what is uncertain, missing or only claimed by one side. Judge the reports, not the draft, and never mention the draft. Do not say that ${brand.name} confirmed anything itself.
 note: say in one short, plain sentence what is wrong, or leave it empty when supported.`;
 
 type AgentContext = {
@@ -258,6 +261,16 @@ export type CheckedStory =
       removedParagraphs: number;
     };
 
+/** What the reader is told about the sources. Code counts them, so the count is always right. */
+export function sourceStatement(publishers: string[]): string {
+  if (publishers.length === 1)
+    return `This story comes from one report, by ${publishers[0]}. We have not confirmed it separately.`;
+  const names = `${publishers.slice(0, -1).join(", ")} and ${publishers.at(-1)}`;
+  return `We compared ${publishers.length} reports, by ${names}. We did not contact the people or companies in the story ourselves.`;
+}
+
+export const authenticityHeading = "How well confirmed is this?";
+
 const partNames: Record<string, string> = {
   headline: "headline",
   standfirst: "introduction",
@@ -339,6 +352,24 @@ export function applyVerification(
   if (kept < 2)
     return { outcome: "held", reason: "Too little of the story is backed by the sources." };
   const cited = new Set(citations.map((citation) => citation.sourceId));
+  const publishers = [
+    ...new Set(reports.filter((report) => cited.has(report.id)).map((report) => report.publisher)),
+  ];
+  const missing = unknownNumbers(verification.authenticity, reports);
+  if (missing.length)
+    notes.push(`Check “${authenticityHeading}”: ${missing.join(", ")} is not in the sources.`);
+  blocks.push({
+    type: "heading",
+    attrs: { level: 2 },
+    content: [{ type: "text", text: authenticityHeading }],
+  });
+  for (const sourceId of cited) citations.push({ blockIndex: blocks.length, sourceId });
+  blocks.push({
+    type: "paragraph",
+    content: [
+      { type: "text", text: `${sourceStatement(publishers)} ${verification.authenticity}` },
+    ],
+  });
   const slug = slugFromHeadline(story.headline);
   if (!slug) return { outcome: "held", reason: "The headline cannot be used as a web address." };
   return {

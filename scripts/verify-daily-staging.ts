@@ -90,6 +90,8 @@ async function main() {
       const title = evidence.reports[0].title;
       const output = evidence.draft
         ? {
+            authenticity:
+              "Both reports quote the company's own announcement. Nobody outside the company has confirmed the price.",
             checks: evidence.draft.map(({ part }) => ({
               part,
               verdict:
@@ -247,6 +249,35 @@ async function main() {
   assert.deepEqual([...sentTo].sort(), ["a@example.com", "b@example.com", "c@example.com"]);
   const [done] = await store.listDailyRuns(1);
   assert.equal(done.email?.status, "sent");
+
+  const tomorrow = new Date(now.getTime() + 24 * 3_600_000);
+  for (const [index, title] of [
+    "Ethiopia begins digital passport rollout",
+    "Rwanda drones carry blood supplies overnight",
+  ].entries())
+    await storeFeedEntries(
+      sources.find((item) => item.name === "Disrupt Africa")!,
+      [
+        {
+          externalId: `n${index}`,
+          title,
+          canonicalUrl: `https://news.example.org/next-${index}`,
+          summary: title,
+          publishedAt: now.toISOString(),
+          contentHash: `n${index}`,
+        },
+      ],
+      { status: 200 },
+    );
+  await store.saveDailySettings({ ...settings, storiesPerDay: 1 }, owner);
+  await store.requestDailyRun(owner, tomorrow);
+  await runDailyStories(tomorrow, tools);
+  const [second] = await store.listDailyRuns(1);
+  assert.deepEqual(
+    second.items.map((item) => item.status),
+    ["ready"],
+    "it stops at the chosen number and keeps the rest for later",
+  );
 
   await store.reserveDailyBudget(100 - (await store.dailySpend()));
   await assert.rejects(store.reserveDailyBudget(1), /DAILY_BUDGET_USED/);

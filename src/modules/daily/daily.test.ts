@@ -140,6 +140,7 @@ const written: WrittenStory = {
   videoId: "abcdefghijk",
 };
 const allSupported = {
+  authenticity: "The company announced the pilot. The price comes from one report only.",
   checks: storyParts(written).map(({ part }) => ({
     part,
     verdict: "supported" as const,
@@ -154,14 +155,16 @@ test("unsupported paragraphs are removed with their heading and the rest passes 
       ? { ...check, verdict: "unsupported" as const, note: "No report mentions June." }
       : check,
   );
-  const result = applyVerification(written, { checks }, reports, video, "abc123");
+  const result = applyVerification(written, { ...allSupported, checks }, reports, video, "abc123");
   assert.ok(result.outcome === "ready");
   assert.equal(result.removedParagraphs, 1);
   assert.deepEqual(
     result.input.document.content.map((block) => block.type),
-    ["paragraph", "heading", "paragraph", "youtube"],
+    ["paragraph", "heading", "paragraph", "youtube", "heading", "paragraph"],
   );
-  assert.ok(!JSON.stringify(result.input.document).includes("What is next"));
+  const body = JSON.stringify(result.input.document);
+  assert.ok(!body.includes("What is next"));
+  assert.ok(body.includes("one report, by Example News. We have not confirmed it separately."));
   assert.equal(
     checkStoryQuality(newDraft(result.input)).filter((issue) => issue.blocking).length,
     0,
@@ -174,9 +177,18 @@ test("a story is held when its headline is unsupported or the verifier skipped a
       ? { ...check, verdict: "unsupported" as const, note: "Wrong." }
       : check,
   );
-  assert.equal(applyVerification(written, { checks: wrong }, reports, [], "a").outcome, "held");
   assert.equal(
-    applyVerification(written, { checks: allSupported.checks.slice(1) }, reports, [], "a").outcome,
+    applyVerification(written, { ...allSupported, checks: wrong }, reports, [], "a").outcome,
+    "held",
+  );
+  assert.equal(
+    applyVerification(
+      written,
+      { ...allSupported, checks: allSupported.checks.slice(1) },
+      reports,
+      [],
+      "a",
+    ).outcome,
     "held",
   );
 });

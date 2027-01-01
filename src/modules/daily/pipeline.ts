@@ -35,6 +35,8 @@ const textCents = 2;
 /** Set aside for one medium cover. The real token cost is added afterwards if it is higher. */
 const coverCents = 10;
 const imageOutputCentsPerMillion = 3000;
+/** Extra stories to fall back on when the verifier holds one back. */
+const reserveStories = 3;
 
 export type DailyTools = {
   page: (url: string) => Promise<SourcePage>;
@@ -104,7 +106,7 @@ async function writeStory(
   candidates: CandidateRecord[],
   covers: boolean,
   tools: DailyTools,
-): Promise<void> {
+): Promise<boolean> {
   const { reports, videos, picture } = await gather(candidates, tools);
   // A headline alone is not enough to write from without inventing the rest.
   if (reports.reduce((total, report) => total + report.text.length, 0) < 300) {
@@ -112,7 +114,7 @@ async function writeStory(
       status: "held",
       error: "The sources did not give enough detail to write a story.",
     });
-    return;
+    return false;
   }
   const context = {
     actorId: dailyActorId,
@@ -126,7 +128,7 @@ async function writeStory(
   const checked = applyVerification(written, verification, reports, videos, item.id.slice(0, 6));
   if (checked.outcome === "held") {
     await updateDailyItem(run.id, item.id, { status: "held", error: checked.reason });
-    return;
+    return false;
   }
   const draft = newDraft(checked.input);
   const notes = [...checked.notes];
@@ -174,6 +176,7 @@ async function writeStory(
     removedParagraphs: checked.removedParagraphs,
     sourcePicture: picture,
   });
+  return true;
 }
 
 async function notifyOwner(run: DailyRun, ready: number): Promise<void> {
@@ -211,7 +214,7 @@ export async function runDailyStories(
     if (!items.length) {
       items = rankTrending(candidates, {
         now,
-        limit: settings.storiesPerDay,
+        limit: settings.storiesPerDay + reserveStories,
         covered: await recentlyCovered(now),
       }).map((story) => ({
         id: randomUUID(),
@@ -230,12 +233,14 @@ export async function runDailyStories(
       await setDailyItems(run.id, items);
     }
     let blocked: string | undefined;
+    let written = items.filter((item) => item.status === "ready").length;
     for (const item of items) {
+      if (written >= settings.storiesPerDay) break;
       if (!["waiting", "writing", "failed"].includes(item.status)) continue;
       const sources = item.candidateIds.flatMap((id) => byId.get(id) ?? []);
       await updateDailyItem(run.id, item.id, { status: "writing" });
       try {
-        await writeStory(run, item, sources, settings.covers, tools);
+        if (await writeStory(run, item, sources, settings.covers, tools)) written += 1;
       } catch (error) {
         const code = error instanceof Error ? error.message : "UNKNOWN";
         await updateDailyItem(run.id, item.id, { status: "failed", error: code.slice(0, 200) });
@@ -253,6 +258,11 @@ export async function runDailyStories(
       else await finishDailyRun(run.id, { status: "ready", readyAt: new Date().toISOString() });
       return "done";
     }
+    // Stories that were not needed today stay available for tomorrow.
+    await setDailyItems(
+      run.id,
+      finished!.items.filter((item) => item.status !== "waiting"),
+    );
     await finishDailyRun(run.id, {
       status: "ready",
       readyAt: new Date().toISOString(),

@@ -5,7 +5,7 @@ The short route from trending news to a published story and a daily email. The o
 1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds eight Kenyan, African and global ones.
 2. **Pick.** At the chosen hour, headlines about the same event are grouped. Stories covered by several publications rank first, and Kenyan and African stories get a head start.
 3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
-4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. Code also flags figures that no source contains.
+4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. It also writes the closing section "How well confirmed is this?", which readers and the owner both see. Code also flags figures that no source contains.
 5. **Pictures and video.** OpenAI makes a labelled cover illustration. A YouTube video embedded in a source can be embedded in the story. A source's own picture is added only when the owner ticks that they have permission.
 6. **Approve.** Nothing is public until the owner presses Publish.
 7. **Email.** "Publish and send email" queues one email to confirmed subscribers. Each person gets it at most once.
@@ -23,6 +23,10 @@ The short route from trending news to a published story and a daily email. The o
 ## WhatsApp later
 
 `buildDigest` in `src/modules/daily/newsletter.ts` returns the day's stories without any email formatting. A WhatChimp sender can use the same digest and its own delivery records.
+
+## Trying it once
+
+`npm run daily:once` reads the feeds and prepares one story for approval without Redis or the worker. It uses the paid AI within the daily limit, never publishes or emails, and puts the settings back afterwards.
 
 ## Checking it
 
