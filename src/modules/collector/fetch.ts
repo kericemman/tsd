@@ -36,7 +36,8 @@ export function publicAddress(address: string): boolean {
   return family === 4 ? !blockedIPv4.check(address, "ipv4") : !blockedIPv6.check(address, "ipv6");
 }
 
-async function validateFeedHost(value: string): Promise<void> {
+/** Refuses anything but an ordinary HTTPS address on the public internet. */
+export async function assertPublicHttpsUrl(value: string): Promise<void> {
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password || url.port)
     throw new Error("UNSAFE_FEED_URL");
@@ -71,7 +72,7 @@ export async function fetchSource(sourceId: string): Promise<{ found: number; in
     throw new Error("SOURCE_NOT_ACTIVE");
   let httpStatus: number | undefined;
   try {
-    await validateFeedHost(source.url);
+    await assertPublicHttpsUrl(source.url);
     const response = await fetch(source.url, {
       redirect: "error",
       signal: AbortSignal.timeout(15000),

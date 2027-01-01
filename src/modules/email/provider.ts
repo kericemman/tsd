@@ -14,10 +14,19 @@ export class ResendEmailProvider implements EmailProvider {
     to: string;
     subject: string;
     html: string;
+    text?: string;
+    headers?: Record<string, string>;
     idempotencyKey: string;
   }): Promise<{ providerMessageId: string }> {
     const { data, error } = await this.client.emails.send(
-      { from: this.from, to: [message.to], subject: message.subject, html: message.html },
+      {
+        from: this.from,
+        to: [message.to],
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        headers: message.headers,
+      },
       { idempotencyKey: message.idempotencyKey },
     );
     if (error || !data?.id) throw new Error(`Resend send failed: ${error?.name ?? "unknown"}`);

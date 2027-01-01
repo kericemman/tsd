@@ -1,0 +1,236 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { checkStoryQuality } from "@/modules/newsroom/quality";
+import { newDraft } from "@/modules/newsroom/story";
+import type { MediaAsset } from "@/modules/media/contracts";
+import { applyVerification, storyParts, unknownNumbers, type WrittenStory } from "./agents";
+import { dailyRunDue, nairobiClock } from "./contracts";
+import { renderDailyEmail } from "./newsletter";
+import { withSourcePicture } from "./story-picture";
+import { readSourcePage } from "./source-page";
+import { rankTrending, sameStory, type TrendInput } from "./trending";
+
+const now = new Date("2027-01-01T06:00:00Z");
+let next = 0;
+function lead(title: string, sourceName: string, region = "Global", hoursAgo = 2): TrendInput {
+  next += 1;
+  return {
+    id: `c${next}`,
+    title,
+    sourceName,
+    region,
+    sourceId: sourceName,
+    canonicalUrl: `https://example.org/${next}`,
+    sourceAuthority: "trusted_secondary",
+    detectedAt: now.toISOString(),
+    publishedAt: new Date(now.getTime() - hoursAgo * 3_600_000).toISOString(),
+  };
+}
+
+test("differently worded headlines about one event count as one trending story", () => {
+  assert.ok(
+    sameStory(
+      "Safaricom launches satellite internet pilot in Turkana",
+      "Safaricom to pilot satellite internet for Turkana schools",
+    ),
+  );
+  assert.equal(sameStory("Apple launches new iPad", "Apple launches new Watch in Kenya"), false);
+  const ranked = rankTrending(
+    [
+      lead("Startup raises funding for delivery robots", "A"),
+      lead("Safaricom launches satellite internet pilot in Turkana", "B", "Kenya"),
+      lead("Safaricom to pilot satellite internet for Turkana schools", "C", "Kenya"),
+    ],
+    { now, limit: 5 },
+  );
+  assert.equal(ranked.length, 2);
+  assert.equal(ranked[0].candidates.length, 2);
+  assert.match(ranked[0].reason, /Covered by 2 sources/);
+});
+
+test("old, future and already covered stories are left out, and one source cannot fill the day", () => {
+  const titles = [
+    "Banks adopt passkeys widely",
+    "Chip plant opens near Kigali",
+    "Browser adds reader mode",
+    "Drone rules change tomorrow",
+  ];
+  const ranked = rankTrending(
+    [
+      ...titles.map((title) => lead(title, "A")),
+      lead("Older story about fibre cables", "B", "Kenya", 80),
+      lead("Story dated in the future somehow", "B", "Kenya", -5),
+      lead("Mobile money fees fall across Uganda", "B", "Africa"),
+    ],
+    { now, limit: 4, covered: ["Mobile money fees fall across Uganda today"] },
+  );
+  assert.equal(ranked.length, 2);
+  assert.ok(ranked.every((story) => story.lead.sourceName === "A"));
+});
+
+test("the run starts at the chosen Nairobi hour and recovers from a stopped worker", () => {
+  assert.deepEqual(nairobiClock(new Date("2026-12-31T22:30:00Z")), { day: "2027-01-01", hour: 1 });
+  const on = { enabled: true, runHour: 9 };
+  assert.equal(dailyRunDue(on, null, now), true);
+  assert.equal(dailyRunDue({ ...on, runHour: 10 }, null, now), false);
+  assert.equal(dailyRunDue({ ...on, enabled: false }, null, now), false);
+  const run = { attempts: 1, updatedAt: "2027-01-01T05:50:00Z" };
+  assert.equal(dailyRunDue(on, { ...run, status: "running" }, now), false);
+  assert.equal(
+    dailyRunDue(on, { ...run, status: "running", updatedAt: "2027-01-01T05:30:00Z" }, now),
+    true,
+  );
+  assert.equal(dailyRunDue(on, { ...run, status: "ready" }, now), false);
+  const failed = { ...run, status: "failed" as const, nextAttemptAt: "2027-01-01T05:59:00Z" };
+  assert.equal(dailyRunDue(on, failed, now), true);
+  assert.equal(dailyRunDue(on, { ...failed, attempts: 6 }, now), false);
+});
+
+test("a source page gives its article text, lead picture and YouTube videos only", () => {
+  const page = readSourcePage(
+    `<html><head><meta property="og:image" content="/lead.jpg"><meta content="A mast" property="og:image:alt"></head>
+    <body><nav><p>Menu text that is long enough to look like a paragraph.</p></nav>
+    <article><p>Safaricom&#8217;s new mast serves <b>1,200</b> homes &amp; two schools in Turkana.</p>
+    <script>var a = "<p>script text that must never appear in the article</p>"</script>
+    <iframe src="https://www.youtube.com/embed/abcdefghijk?rel=0"></iframe>
+    <iframe src="https://ads.example.com/embed/abcdefghijk"></iframe></article></body></html>`,
+    "https://news.example.org/story",
+  );
+  assert.equal(page.text, "Safaricom’s new mast serves 1,200 homes & two schools in Turkana.");
+  assert.deepEqual(page.picture, { url: "https://news.example.org/lead.jpg", alt: "A mast" });
+  assert.deepEqual(page.videoIds, ["abcdefghijk"]);
+});
+
+const sourceId = "11111111-1111-4111-8111-111111111111";
+const reports = [
+  {
+    id: sourceId,
+    publisher: "Example News",
+    title: "Safaricom pilots satellite internet",
+    url: "https://news.example.org/story",
+    authority: "trusted_secondary" as const,
+    retrievedAt: now.toISOString(),
+    text: "Safaricom will connect 1,200 homes in Turkana. The pilot costs Sh50 million.",
+  },
+];
+const written: WrittenStory = {
+  headline: "Safaricom tests satellite internet in Turkana",
+  standfirst: "A pilot will bring internet by satellite to homes in the county.",
+  category: "kenya",
+  type: "news",
+  paragraphs: [
+    {
+      heading: null,
+      text: "Safaricom will connect 1,200 homes in Turkana by satellite.",
+      sourceIds: [sourceId],
+    },
+    {
+      heading: "What it costs",
+      text: "The pilot costs Sh50 million, the report says.",
+      sourceIds: [sourceId],
+    },
+    {
+      heading: "What is next",
+      text: "The company will cover the whole country by June.",
+      sourceIds: [sourceId],
+    },
+  ],
+  emailSummary: "Safaricom is testing satellite internet in Turkana. It will reach 1,200 homes.",
+  coverIdea: "A small satellite dish on a village roof",
+  videoId: "abcdefghijk",
+};
+const allSupported = {
+  checks: storyParts(written).map(({ part }) => ({
+    part,
+    verdict: "supported" as const,
+    note: "",
+  })),
+};
+const video = [{ videoId: "abcdefghijk", title: "How it works", attribution: "Safaricom" }];
+
+test("unsupported paragraphs are removed with their heading and the rest passes the quality gate", () => {
+  const checks = allSupported.checks.map((check) =>
+    check.part === "paragraph-3"
+      ? { ...check, verdict: "unsupported" as const, note: "No report mentions June." }
+      : check,
+  );
+  const result = applyVerification(written, { checks }, reports, video, "abc123");
+  assert.ok(result.outcome === "ready");
+  assert.equal(result.removedParagraphs, 1);
+  assert.deepEqual(
+    result.input.document.content.map((block) => block.type),
+    ["paragraph", "heading", "paragraph", "youtube"],
+  );
+  assert.ok(!JSON.stringify(result.input.document).includes("What is next"));
+  assert.equal(
+    checkStoryQuality(newDraft(result.input)).filter((issue) => issue.blocking).length,
+    0,
+  );
+});
+
+test("a story is held when its headline is unsupported or the verifier skipped a part", () => {
+  const wrong = allSupported.checks.map((check) =>
+    check.part === "headline"
+      ? { ...check, verdict: "unsupported" as const, note: "Wrong." }
+      : check,
+  );
+  assert.equal(applyVerification(written, { checks: wrong }, reports, [], "a").outcome, "held");
+  assert.equal(
+    applyVerification(written, { checks: allSupported.checks.slice(1) }, reports, [], "a").outcome,
+    "held",
+  );
+});
+
+test("figures missing from the sources are flagged even when the verifier passes them", () => {
+  assert.deepEqual(unknownNumbers("It reaches 1200 homes for Sh60 million", reports), ["60"]);
+  const story = structuredClone(written);
+  story.paragraphs[1].text = "The pilot costs Sh60 million, the report says.";
+  const result = applyVerification(story, allSupported, reports, [], "a");
+  assert.ok(result.outcome === "ready");
+  assert.match(result.notes.join(" "), /not in the sources: 60/);
+});
+
+test("adding a source picture keeps citations on their own paragraphs", () => {
+  const result = applyVerification(written, allSupported, reports, video, "a");
+  assert.ok(result.outcome === "ready");
+  const asset = {
+    id: "22222222-2222-4222-8222-222222222222",
+    alt: "A mast",
+    credit: "Picture: Example News",
+    width: 800,
+    height: 500,
+  } as MediaAsset;
+  const story = withSourcePicture(result.input, asset);
+  assert.equal(story.document.content[1].type, "image");
+  for (const citation of story.citations)
+    assert.equal(story.document.content[citation.blockIndex].type, "paragraph");
+  assert.equal(checkStoryQuality(newDraft(story)).filter((issue) => issue.blocking).length, 0);
+});
+
+test("the daily email escapes story text and always offers a way out", () => {
+  const email = renderDailyEmail(
+    {
+      day: "2027-01-01",
+      stories: [
+        {
+          headline: 'Chips & "AI" <b>',
+          summary: "Plain words.",
+          category: "AI",
+          url: "https://x.org/a",
+        },
+        {
+          headline: "Second story",
+          summary: "More words.",
+          category: "Kenya",
+          url: "https://x.org/b",
+        },
+      ],
+    },
+    "https://x.org/email/unsubscribe?token=t",
+  );
+  assert.ok(email.html.includes("Chips &amp; &quot;AI&quot; &lt;b&gt;"));
+  assert.ok(!email.html.includes("<b>"));
+  assert.ok(email.html.includes("https://x.org/email/unsubscribe?token=t"));
+  assert.ok(email.text.includes("Unsubscribe: https://x.org/email/unsubscribe?token=t"));
+  assert.match(email.html, /Friday/);
+});

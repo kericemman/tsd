@@ -129,8 +129,8 @@ export function checkStoryQuality(story: StoryRecord): QualityIssue[] {
   if (!story.hero)
     issues.push({
       code: "media_cover_required",
-      message: "Add an approved cover image before review and publication.",
-      blocking: true,
+      message: "This story has no cover picture. It can be published without one.",
+      blocking: false,
     });
   if (story.hero && story.hero.rightsStatus !== "approved")
     issues.push({

@@ -1,0 +1,261 @@
+/**
+ * Runs the whole daily flow against an empty test database with stand-in AI, web pages and email.
+ * It never calls a paid service or sends an email.
+ */
+import assert from "node:assert/strict";
+import mongoose from "mongoose";
+
+const uri = process.env.MONGODB_URI ?? "";
+const name = new URL(uri).pathname.slice(1);
+if (!/^tsd_daily_test/.test(name)) throw new Error("Use a database named tsd_daily_test...");
+process.env.PUBLICATION_LIVE = "true";
+process.env.EMAIL_TOKEN_SECRET ||= "test-only-secret-test-only-secret-test";
+delete process.env.RESEND_API_KEY;
+
+async function main() {
+  const { connectMongoDB } = await import("../src/lib/mongodb");
+  const { createStaffUser, getNewsroomStory, getPublicStory } =
+    await import("../src/modules/newsroom/store");
+  const { hashPassword } = await import("../src/modules/newsroom/security");
+  const { addStarterSources } = await import("../src/modules/daily/starter-sources");
+  const { listSources, storeFeedEntries } = await import("../src/modules/collector/store");
+  const store = await import("../src/modules/daily/store");
+  const { runDailyStories } = await import("../src/modules/daily/pipeline");
+  const { publishDaily, skipDailyStory } = await import("../src/modules/daily/publish");
+  const { sendDailyEmail } = await import("../src/modules/daily/newsletter");
+  const email = await import("../src/modules/email/store");
+
+  await connectMongoDB();
+  const db = mongoose.connection.db!;
+  if (!process.env.KEEP_DATABASE) await db.dropDatabase();
+  const owner = await createStaffUser({
+    name: "Test Owner",
+    email: "owner@example.com",
+    passwordHash: await hashPassword(process.env.TEST_PASSWORD ?? "a-long-test-password"),
+    role: "super_admin",
+  });
+  assert.equal(await addStarterSources(owner), 8);
+  assert.equal(await addStarterSources(owner), 0, "adding feeds twice changes nothing");
+
+  const sources = await listSources();
+  const entries: [string, string][] = [
+    ["Tech-ish", "Safaricom tests satellite internet for homes in Turkana"],
+    ["TechTrendsKE", "Turkana homes join Safaricom satellite internet tests"],
+    ["Techpoint Africa", "Nigerian startup opens electric bus charging stations"],
+    ["TechCrunch", "New browser setting blocks tracking by default"],
+    ["Engadget", "Phone makers agree on replaceable batteries"],
+  ];
+  const now = new Date();
+  for (const [index, [source, title]] of entries.entries())
+    await storeFeedEntries(
+      sources.find((item) => item.name === source)!,
+      [
+        {
+          externalId: `e${index}`,
+          title,
+          canonicalUrl: `https://news.example.org/${index}`,
+          summary: `${title}.`,
+          publishedAt: new Date(now.getTime() - 3_600_000).toISOString(),
+          contentHash: `h${index}`,
+        },
+      ],
+      { status: 200 },
+    );
+
+  const settings = {
+    enabled: true,
+    runHour: 0,
+    storiesPerDay: 4,
+    covers: true,
+    dailyBudgetCents: 100,
+  };
+  await assert.rejects(
+    store.saveDailySettings({ ...settings, dailyBudgetCents: 0 }, owner),
+    /DAILY_BUDGET_REQUIRED/,
+  );
+  await store.saveDailySettings({ ...settings, enabled: false }, owner);
+  assert.equal(await runDailyStories(now), "idle", "nothing runs while it is off");
+  await store.saveDailySettings(settings, owner);
+
+  let calls = 0;
+  type Evidence = {
+    reports: { id: string; title: string; text: string }[];
+    draft?: { part: string; text: string }[];
+  };
+  const runtime = {
+    reserveCall: async () => undefined,
+    createResponse: async (request: Record<string, unknown>) => {
+      calls += 1;
+      const evidence = JSON.parse(String(request.input)) as Evidence;
+      const title = evidence.reports[0].title;
+      const output = evidence.draft
+        ? {
+            checks: evidence.draft.map(({ part }) => ({
+              part,
+              verdict:
+                (/browser/.test(title) && part === "headline") || part === "paragraph-4"
+                  ? "unsupported"
+                  : /electric/.test(title) && part === "paragraph-2"
+                    ? "check"
+                    : "supported",
+              note: part === "paragraph-2" ? "Only one source gives the price." : "",
+            })),
+          }
+        : {
+            headline: title,
+            standfirst: "Here is what changed, who it affects and what happens next.",
+            category: /Safaricom|Turkana/.test(title) ? "kenya" : "products",
+            type: "news",
+            paragraphs: [
+              "The service reaches homes that have no cable or mobile signal. A small dish on the roof talks to a satellite, which passes the connection on.",
+              "People taking part pay a monthly fee, and the company says it will review the price after the test.",
+              "For families and small shops, a steady connection means mobile payments and school work no longer depend on a trip to town.",
+              "The company will certainly cover the entire country soon.",
+            ].map((text, index) => ({
+              heading: index === 2 ? "What it means for you" : null,
+              text,
+              sourceIds: evidence.reports.map((report) => report.id),
+            })),
+            emailSummary: `${title}. It could bring a steady connection to places that have none.`,
+            coverIdea: "A small satellite dish on a village roof at sunrise",
+            videoId: /Safaricom|Turkana/.test(title) ? "abcdefghijk" : null,
+          };
+      return {
+        id: `r${calls}`,
+        status: "completed",
+        output_text: JSON.stringify(output),
+        usage: { input_tokens: 1000, output_tokens: 500 },
+      };
+    },
+  };
+  const tools = {
+    runtime,
+    page: async (url: string) => {
+      if (url.endsWith("/4")) throw new Error("HTTP_403");
+      return {
+        text: "A detailed report about the event with enough words to write from. ".repeat(8),
+        picture: { url: "https://news.example.org/lead.jpg", alt: "The launch" },
+        videoIds: ["abcdefghijk"],
+      };
+    },
+    video: async (videoId: string) => ({
+      videoId,
+      title: "How satellite internet works",
+      attribution: "Example Channel",
+    }),
+    coversReady: () => true,
+    cover: async ({ reserveBudget }: { reserveBudget: () => Promise<void> }) => {
+      await reserveBudget();
+      if (!process.env.TEST_COVER_URL) throw new Error("PROVIDER_FAILURE");
+      return {
+        src: process.env.TEST_COVER_URL,
+        alt: "Illustration: a small satellite dish",
+        width: 1536,
+        height: 1024,
+        caption: "AI-generated illustration",
+        credit: "AI-generated illustration · Tech Stories Daily",
+        rightsStatus: "approved" as const,
+        originUrl: "https://techstoriesdaily.com",
+        creator: "Tech Stories Daily",
+        licence: "Generated for Tech Stories Daily",
+        generated: true,
+        verificationNote: "Test illustration for the daily flow.",
+      };
+    },
+  };
+
+  assert.deepEqual(
+    (await Promise.all([runDailyStories(now, tools), runDailyStories(now, tools)])).sort(),
+    ["done", "idle"],
+    "two workers never prepare the same day",
+  );
+  const [run] = await store.listDailyRuns(1);
+  const state = run.items.map((item) => `${item.status}: ${item.title}`);
+  console.log(state.join("\n"));
+  assert.equal(run.status, "ready");
+  const ready = run.items.filter((item) => item.status === "ready");
+  assert.equal(ready.length, 2);
+  assert.match(run.items[0].reason, /Covered by 2 sources/);
+  assert.equal(run.items.filter((item) => item.status === "held").length, 2);
+  assert.equal(ready[0].removedParagraphs, 1);
+  assert.equal(calls, 6);
+  assert.equal(await runDailyStories(now, tools), "idle", "one run a day");
+  const draft = (await getNewsroomStory(ready[0].storyId!))!;
+  assert.equal(draft.status, "ready_for_review");
+  assert.equal(await getPublicStory(draft.slug), null, "nothing is public before approval");
+  if (process.env.STOP_AT_REVIEW) return;
+
+  for (const [index, address] of ["a", "b", "c", "d"].entries()) {
+    const { token } = await email.requestEmailSubscription(`${address}@example.com`);
+    if (index < 3) await email.confirmEmailSubscription(token!);
+  }
+  const request = async (items: typeof ready) =>
+    Promise.all(
+      items.map(async (item) => ({
+        itemId: item.id,
+        revision: (await getNewsroomStory(item.storyId!))!.revision,
+        useSourcePicture: false,
+      })),
+    );
+  const writer = { ...owner, role: "editor" as const };
+  await assert.rejects(
+    publishDaily({ runId: run.id, stories: [], sendEmail: true }, writer),
+    /FORBIDDEN/,
+  );
+  const stale = await publishDaily(
+    {
+      runId: run.id,
+      stories: [{ itemId: ready[0].id, revision: 99, useSourcePicture: false }],
+      sendEmail: true,
+    },
+    owner,
+  );
+  assert.equal(stale.problems[0].code, "REVISION_CONFLICT");
+  assert.equal(stale.emailQueued, false);
+  const sentTo: string[] = [];
+  let refuse = "b@example.com";
+  const provider = () => ({
+    send: async (message: {
+      to: string;
+      headers?: Record<string, string>;
+      idempotencyKey: string;
+    }) => {
+      assert.ok(message.headers?.["List-Unsubscribe"]);
+      if (message.to === refuse) throw new Error("rate_limit_exceeded");
+      sentTo.push(message.to);
+      return { providerMessageId: `m-${message.idempotencyKey}` };
+    },
+  });
+  assert.equal(await sendDailyEmail(now, provider, 0), "idle", "no email before approval");
+
+  await skipDailyStory(run.id, ready[1].id, owner);
+  const result = await publishDaily(
+    { runId: run.id, stories: await request([ready[0]]), sendEmail: true },
+    owner,
+  );
+  assert.deepEqual(result, { published: [ready[0].id], problems: [], emailQueued: true });
+  assert.ok(await getPublicStory(draft.slug));
+  const later = new Date();
+  await sendDailyEmail(later, provider, 0);
+  assert.equal(sentTo.length, 2, "the unconfirmed address gets nothing");
+  const subscriber = await db.collection("emailSubscribers").findOne({ email: "c@example.com" });
+  const token = email.unsubscribeToken(subscriber!.id);
+  assert.equal(await email.unsubscribeEmail(token), true);
+  refuse = "";
+  assert.equal(await sendDailyEmail(later, provider, 0), "idle", "it waits before trying again");
+  await sendDailyEmail(new Date(later.getTime() + 2 * 3_600_000), provider, 0);
+  assert.deepEqual([...sentTo].sort(), ["a@example.com", "b@example.com", "c@example.com"]);
+  const [done] = await store.listDailyRuns(1);
+  assert.equal(done.email?.status, "sent");
+
+  await store.reserveDailyBudget(100 - (await store.dailySpend()));
+  await assert.rejects(store.reserveDailyBudget(1), /DAILY_BUDGET_USED/);
+  console.log("Daily flow verified.");
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());

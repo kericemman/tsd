@@ -22,6 +22,8 @@ import {
   claimAutomationWindow,
   releaseAutomationWindow,
 } from "@/modules/automation/schedule";
+import { runDailyStories } from "@/modules/daily/pipeline";
+import { sendDailyEmail } from "@/modules/daily/newsletter";
 import { notifyOwnerOfReadyStories } from "@/modules/automation/owner-delivery";
 
 async function main(): Promise<void> {
@@ -203,6 +205,33 @@ async function main(): Promise<void> {
   };
   const timer = setInterval(() => void schedule(), 5 * 60_000);
   void schedule();
+  // The daily flow keeps its own state in MongoDB, so the owner's buttons work within seconds.
+  const every = (name: string, work: () => Promise<unknown>) => {
+    let busy = false;
+    const check = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        await work();
+      } catch (error) {
+        process.stderr.write(
+          JSON.stringify({
+            level: "error",
+            queue: name,
+            message: error instanceof Error ? error.message : "Unknown error",
+          }) + "\n",
+        );
+      } finally {
+        busy = false;
+      }
+    };
+    void check();
+    return setInterval(() => void check(), 20_000);
+  };
+  const dailyTimers = [
+    every("daily-stories", () => runDailyStories()),
+    every("daily-email", () => sendDailyEmail()),
+  ];
   worker.on("failed", (job, error) => {
     process.stderr.write(
       JSON.stringify({
@@ -288,6 +317,7 @@ async function main(): Promise<void> {
   );
   const shutdown = async () => {
     clearInterval(timer);
+    dailyTimers.forEach((item) => clearInterval(item));
     await Promise.all([
       worker.close(),
       sourceWorker.close(),

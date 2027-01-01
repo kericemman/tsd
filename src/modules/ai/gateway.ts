@@ -14,6 +14,8 @@ export const promptVersions = {
   productionResearch: "production-research-v2",
   productionVisual: "conceptual-visual-v1",
   productionDraft: "original-editorial-draft-v2",
+  dailyResearch: "daily-research-v1",
+  dailyVerify: "daily-verify-v1",
 } as const;
 
 type Task = keyof typeof promptVersions;
@@ -30,6 +32,12 @@ export type ScopedStructuredTaskAuthorization =
       kind: "production-draft";
       productionId: string;
       stage: "draft";
+      authorize: () => Promise<void>;
+    }
+  | {
+      kind: "daily-desk";
+      productionId: string;
+      stage: "daily";
       authorize: () => Promise<void>;
     };
 
@@ -142,7 +150,12 @@ export async function authorizeStructuredTask(input: {
     input.task === "productionDraft" &&
     scopedAuthorization.kind === "production-draft" &&
     scopedAuthorization.stage === "draft";
-  if (!validResearch && !validDraft) throw new Error("AI_AUTHORIZATION_SCOPE_MISMATCH");
+  const validDaily =
+    ["dailyResearch", "dailyVerify"].includes(input.task) &&
+    scopedAuthorization.kind === "daily-desk" &&
+    scopedAuthorization.stage === "daily";
+  if (!validResearch && !validDraft && !validDaily)
+    throw new Error("AI_AUTHORIZATION_SCOPE_MISMATCH");
   if (scopedAuthorization.productionId !== input.subjectId)
     throw new Error("AI_AUTHORIZATION_SUBJECT_MISMATCH");
 
@@ -271,6 +284,9 @@ export async function runStructuredTask<T>(
     jsonSchema: Record<string, unknown>;
     maxOutputTokens?: number;
     providerMaxRetries?: 0;
+    timeoutMs?: number;
+    /** Replaces the newsroom's own budget when a feature keeps a separate one. */
+    reserveBudget?: () => Promise<void>;
     schemaVersion?: string;
     validate?: (value: T) => T;
     scopedAuthorization?: ScopedStructuredTaskAuthorization;
@@ -307,13 +323,14 @@ export async function runStructuredTask<T>(
       },
       input.maxOutputTokens ?? 1500,
     );
+    if (input.reserveBudget) await input.reserveBudget();
     const trial = ["productionResearch", "productionDraft"].includes(input.task)
       ? await reserveTrialRequest(
           input.subjectId,
           input.task as "productionResearch" | "productionDraft",
         )
       : false;
-    if (!trial) await reserveMonetaryBudget(input.task);
+    if (!trial && !input.reserveBudget) await reserveMonetaryBudget(input.task);
   }
   await (runtime.reserveCall ?? reserveCall)(config.AI_DAILY_CALL_LIMIT);
   const start = Date.now();
@@ -335,7 +352,7 @@ export async function runStructuredTask<T>(
       : ((await new OpenAI({
           apiKey,
           maxRetries: 0,
-          timeout: 30_000,
+          timeout: input.timeoutMs ?? 30_000,
         }).responses.create(
           request as Parameters<OpenAI["responses"]["create"]>[0],
         )) as unknown as StructuredProviderResponse);
@@ -407,14 +424,23 @@ export async function generateConceptualImage(input: {
   subjectId: string;
   prompt: string;
   authorize?: () => Promise<void>;
+  reserveBudget?: () => Promise<void>;
+  quality?: "low" | "medium" | "high";
   onProviderStart?: () => Promise<void>;
   onProviderResponse?: (requestId: string) => Promise<void>;
-}): Promise<{ bytes: Buffer; model: string; promptVersion: string; providerRequestId?: string }> {
+}): Promise<{
+  bytes: Buffer;
+  model: string;
+  promptVersion: string;
+  providerRequestId?: string;
+  outputTokens?: number;
+}> {
   if (!input.authorize) await ensureAutomationNotPaused();
   const config = readConfig();
   const apiKey = requireConfig(config, "OPENAI_API_KEY");
   if (!input.prompt.trim() || input.prompt.length > 4000) throw new Error("AI_INPUT_TOO_LARGE");
-  if (!(await reserveTrialRequest(input.subjectId, "productionVisual")))
+  if (input.reserveBudget) await input.reserveBudget();
+  else if (!(await reserveTrialRequest(input.subjectId, "productionVisual")))
     await reserveMonetaryBudget("productionVisual");
   await reserveCall(config.AI_DAILY_CALL_LIMIT);
   const model = config.AI_IMAGE_MODEL_QUALITY;
@@ -430,6 +456,7 @@ export async function generateConceptualImage(input: {
       size: "1536x1024",
       n: 1,
       output_format: "png",
+      ...(input.quality ? { quality: input.quality } : {}),
     });
     const providerRequestId = response._request_id ?? undefined;
     if (providerRequestId) await input.onProviderResponse?.(providerRequestId);
@@ -451,7 +478,13 @@ export async function generateConceptualImage(input: {
       status: "success",
       durationMs: Date.now() - start,
     });
-    return { bytes, model, promptVersion, providerRequestId };
+    return {
+      bytes,
+      model,
+      promptVersion,
+      providerRequestId,
+      outputTokens: response.usage?.output_tokens,
+    };
   } catch (error) {
     await recordRun({
       task: "productionVisual",

@@ -111,14 +111,14 @@ export default async function HomePage() {
       {process.env.EMAIL_SIGNUP_OPEN === "true" && (
         <section className="newsletter-tease">
           <div className="site-shell">
-            <p className="eyebrow">Free email briefing</p>
-            <h2>The important developments, with context.</h2>
+            <p className="eyebrow">Free daily email</p>
+            <h2>The day’s tech news, explained simply.</h2>
             <form method="post" action="/api/email/signup">
               <label htmlFor="email-signup">Email address</label>
               <input id="email-signup" name="email" type="email" required autoComplete="email" />
               <label>
                 <input name="consent" type="checkbox" value="yes" required /> I agree to receive the
-                free Tech Stories Daily email briefing. I can unsubscribe at any time.
+                free Tech Stories Daily email each day. I can unsubscribe at any time.
               </label>
               <input
                 name="website"

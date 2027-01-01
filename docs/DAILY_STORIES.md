@@ -1,0 +1,29 @@
+# Daily stories
+
+The short route from trending news to a published story and a daily email. The owner uses one page, `/newsroom/daily`. The older, longer story process is still there for special reports.
+
+1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds eight Kenyan, African and global ones.
+2. **Pick.** At the chosen hour, headlines about the same event are grouped. Stories covered by several publications rank first, and Kenyan and African stories get a head start.
+3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
+4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. Code also flags figures that no source contains.
+5. **Pictures and video.** OpenAI makes a labelled cover illustration. A YouTube video embedded in a source can be embedded in the story. A source's own picture is added only when the owner ticks that they have permission.
+6. **Approve.** Nothing is public until the owner presses Publish.
+7. **Email.** "Publish and send email" queues one email to confirmed subscribers. Each person gets it at most once.
+
+## Limits
+
+- The daily flow has its own on and off switch and its own AI limit: USD 1 a day by default, for text and pictures together, reset at midnight in Nairobi. It is separate from the settings under Automation controls.
+- Each text request sets aside 2 US cents and each cover 10. If a cover costs more, the difference is added afterwards, so one cover can take the total slightly over the limit.
+- `AI_DAILY_CALL_LIMIT` still applies. Five stories with covers need 15 requests.
+
+## Server settings
+
+`OPENAI_API_KEY` and a running worker (`npm run worker:start`, which needs Redis) are required. Covers need the `R2_*` settings. Email needs `RESEND_API_KEY`, `RESEND_FROM_EMAIL` and `EMAIL_TOKEN_SECRET` (32 characters or more). Publishing needs `PUBLICATION_LIVE=true`, and signup needs `EMAIL_SIGNUP_OPEN=true`.
+
+## WhatsApp later
+
+`buildDigest` in `src/modules/daily/newsletter.ts` returns the day's stories without any email formatting. A WhatChimp sender can use the same digest and its own delivery records.
+
+## Checking it
+
+`scripts/verify-daily-staging.ts` runs the whole flow against an empty database named `tsd_daily_test...`, with stand-ins for the AI, web pages and email.

@@ -15,6 +15,7 @@ const primaryGroups: { label: string; items: Item[] }[] = [
   {
     label: "Workspace",
     items: [
+      { label: "Today", href: "/newsroom/daily", icon: "spark", roles: ["super_admin"] },
       { label: "Overview", href: "/newsroom", icon: "grid" },
       { label: "Review queue", href: "/newsroom?view=approvals", icon: "check" },
       { label: "Published stories", href: "/newsroom?view=published", icon: "book" },

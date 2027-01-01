@@ -84,7 +84,7 @@ export async function requestEmailSubscription(
         id,
         email,
         status: "pending",
-        frequency: "weekly",
+        frequency: "daily",
         consentAt: now,
         updatedAt: now,
         verificationTokenHash: tokenDigest(token),
@@ -247,4 +247,38 @@ export async function listActiveSubscribers(limit = 1000): Promise<EmailSubscrib
 
 export async function emailForSubscriber(id: string): Promise<string | null> {
   return (await collections()).subscribers.findOne({ id }).then((record) => record?.email ?? null);
+}
+
+export async function getDelivery(
+  idempotencyKey: string,
+): Promise<Pick<EmailDelivery, "status"> | null> {
+  return (await collections()).deliveries.findOne({ idempotencyKey });
+}
+
+/** Confirmed subscribers as of a moment, so an email goes to the list the owner approved it for. */
+export async function newsletterRecipients(
+  confirmedBefore: string,
+): Promise<AsyncIterable<Pick<EmailSubscriber, "id" | "email">>> {
+  return (await collections()).subscribers
+    .find({
+      status: "active",
+      frequency: { $ne: "off" },
+      confirmedAt: { $lte: confirmedBefore },
+    })
+    .sort({ id: 1 });
+}
+
+export async function isActiveSubscriber(id: string): Promise<boolean> {
+  return Boolean(
+    await (
+      await collections()
+    ).subscribers.findOne({ id, status: "active", frequency: { $ne: "off" } }),
+  );
+}
+
+export async function countActiveSubscribers(): Promise<number> {
+  return (await collections()).subscribers.countDocuments({
+    status: "active",
+    frequency: { $ne: "off" },
+  });
 }

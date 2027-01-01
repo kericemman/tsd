@@ -68,7 +68,7 @@ export async function POST(request: Request) {
     await createStaffSession(user.id, token);
     step = "record_successful_sign_in";
     await recordSecurityEvent(email, "login_success", user.id);
-    const response = localRedirect("/newsroom");
+    const response = localRedirect(user.role === "super_admin" ? "/newsroom/daily" : "/newsroom");
     response.cookies.set(staffCookieName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",

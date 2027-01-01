@@ -40,6 +40,9 @@ export function newsroomError(error: unknown): Response {
           code === "CLUSTER_MISMATCH" ||
           code === "SOURCE_NOT_ACTIVE" ||
           code === "VERSION_CONFLICT" ||
+          code === "DAILY_ALREADY_RUNNING" ||
+          code === "DAILY_ALREADY_READY" ||
+          code === "DAILY_SWITCHED_OFF" ||
           code === "PAUSE_OVERRIDE_ALREADY_ACTIVE" ||
           code === "PAUSE_OVERRIDE_UNAVAILABLE" ||
           code === "OVERRIDE_JOB_UNAVAILABLE" ||
@@ -81,6 +84,7 @@ export function newsroomError(error: unknown): Response {
               code === "INVALID_STATUS" ||
               code === "INVALID_DEADLINE" ||
               code === "PUBLICATION_NOT_LIVE" ||
+              code === "DAILY_BUDGET_REQUIRED" ||
               code === "EVIDENCE_NOT_READY" ||
               code === "PASSAGE_NOT_IN_DOCUMENT" ||
               code === "EDITOR_REVIEW_REQUIRED" ||
