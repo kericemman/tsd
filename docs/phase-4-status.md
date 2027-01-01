@@ -1,5 +1,7 @@
 # Phase 4 — human newsroom CMS and trust system
 
+> **Phase 4 status: OPEN.** This file records earlier newsroom CMS and trust-system work. It does not establish completion of the AI-assisted production workflow in the current Phase 4 brief.
+
 ## Implemented in this increment
 
 - Password-based staff identity with scrypt hashes, random opaque 12-hour sessions stored by digest in MongoDB, HTTP-only Strict cookies, sign-in throttling, security events and a hidden-password staff bootstrap CLI. Roles: Super Admin, Editor, Writer, Researcher, Distribution Manager and Analyst. Editorial permissions are enforced in API handlers and write functions.
@@ -29,3 +31,24 @@
 ## Current verification
 
 `npm run check` covers TypeScript, unit tests and a production build. Tests exercise role restrictions, password/session primitives, origin checks, input allowlists and quality gates. It does not prove Atlas transactions or a real login flow without configured infrastructure.
+
+## Phase 4.1 persistent controls and candidate handoff — 2026-12-20
+
+The former checkpoint below described a default-off eligibility helper without persistence or worker handoff. Phase 4.1 has now connected that policy to MongoDB settings, a super-admin controls page, audited optimistic updates, the BullMQ evaluator and a deduplicated evidence-stage production record. See [phase-4.1-status.md](phase-4.1-status.md) for implementation scope and isolated Atlas evidence.
+
+- Settings default off and globally paused. Automatic evidence preparation and paid AI are schema-locked off; human review and exception escalation are required.
+- Automatic selection, if deliberately enabled by a super admin, only creates a queued evidence-stage record. It does not fetch evidence or queue an AI task. Existing jobs are preserved during a global pause.
+- The full `npm run automation:verify-staging` passed from the owner's environment: temporary-Atlas settings role/CAS/audit checks, one-job idempotency, daily reservation, concurrent capacity limits, global pause, manual-selection compatibility, and an isolated Redis/BullMQ job completion.
+- This does not close Phase 4. The generic queue probe is not the production worker or full editorial journey; no provider call or production deployment was verified. No Phase 5 work started.
+
+## Phase 4.2 workflow orchestration and recovery — 2026-12-20
+
+Phase 4.2 implementation has started and remains open. Persistent stage-attempt records, per-production pause, a newsroom recovery view, conservative provider-ambiguity handling and research queue reconciliation were added. The mocked A5 recovery pilot passed with an isolated BullMQ worker and disposable Atlas database. Draft and visual queue reconciliation, leases, complete exception actions, cross-stage invalidation and broader failure tests remain open. See [phase-4.2-status.md](phase-4.2-status.md). No Phase 5 work started.
+
+## AI-assisted workflow checkpoint — 2026-12-20
+
+- Added deterministic candidate prioritization for regional relevance, source authority, freshness and topic coverage. Incoming candidates are ordered by the score and display a high/medium/low triage label. Copy states that this is not fact verification.
+- Added pure, tested eligibility rules for future automatic research selection. The policy defaults to disabled; it currently has no persistent settings, admin controls, production-job handoff or worker integration. Candidates still require staff selection.
+- Focused prioritization tests passed 5/5. The full `npm run check` passed: formatting, TypeScript, 93 tests, and Next.js production build.
+- No end-to-end pilot, live R2 object integration, persisted cost budget, or automatic candidate-to-owner packet journey is claimed. No Phase 5 work started.
+- Detailed workflow and limitations: `docs/EDITORIAL_WORKFLOW.md`. The required AI architecture, source registry, editorial standards, evidence, operations and cost documents have initial factual checkpoints; they do not imply the workflow is complete.

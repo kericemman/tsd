@@ -21,3 +21,9 @@ Status: **in progress**.
 - Sign off page patterns for homepage, category, search, account and mobile owner review; the representative article is only the first detailed implementation.
 
 **Exit gate:** reviewed responsive prototypes, accessible component baseline, agreed schema/index/API contracts and a representative article at desktop/mobile sizes. Phase 2 remains open until the visual and editorial reviews occur.
+
+---
+
+## Historical phase numbering note
+
+This file documents an earlier project roadmap's design-system Phase 2 and is retained as dated evidence. It is superseded for current phase sequencing by the rebrand brief titled **Phase 2 — Brand Identity and Domain Migration**. Current brand implementation and its separate live-domain gate are recorded in `BRAND_MIGRATION_PLAN.md` and `DOMAIN_AND_DNS_CONFIGURATION.md`.

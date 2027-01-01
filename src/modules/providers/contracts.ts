@@ -24,7 +24,10 @@ export interface PaymentProvider {
     returnUrl: string;
     idempotencyKey: string;
   }): Promise<{ checkoutUrl: string; providerReference: string }>;
-  verifyWebhook(rawBody: Uint8Array, headers: Headers): Promise<{
+  verifyWebhook(
+    rawBody: Uint8Array,
+    headers: Headers,
+  ): Promise<{
     eventId: string;
     type: string;
     reference: string;

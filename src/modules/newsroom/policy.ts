@@ -1,7 +1,8 @@
 import type { EditorialStatus } from "@/modules/editorial/contracts";
 import { mayTransition } from "@/modules/editorial/workflow";
 
-export type StaffRole = "super_admin" | "editor" | "writer" | "researcher" | "distribution_manager" | "analyst";
+export type StaffRole =
+  "super_admin" | "editor" | "writer" | "researcher" | "distribution_manager" | "analyst";
 export type StaffActor = { id: string; name: string; role: StaffRole; active: boolean };
 
 export function canEdit(role: StaffRole): boolean {
@@ -9,14 +10,45 @@ export function canEdit(role: StaffRole): boolean {
 }
 
 export function canViewNewsroom(role: StaffRole): boolean {
-  return ["super_admin", "editor", "writer", "researcher", "distribution_manager", "analyst"].includes(role);
+  return [
+    "super_admin",
+    "editor",
+    "writer",
+    "researcher",
+    "distribution_manager",
+    "analyst",
+  ].includes(role);
 }
 
-export function canTransition(role: StaffRole, from: EditorialStatus, to: EditorialStatus): boolean {
-  const actor = role === "super_admin" ? "owner" : role === "editor" ? "editor" : role === "writer" ? "writer" : role === "researcher" ? "researcher" : null;
+export function canTransition(
+  role: StaffRole,
+  from: EditorialStatus,
+  to: EditorialStatus,
+): boolean {
+  const actor =
+    role === "super_admin"
+      ? "owner"
+      : role === "editor"
+        ? "editor"
+        : role === "writer"
+          ? "writer"
+          : role === "researcher"
+            ? "researcher"
+            : null;
   return actor ? mayTransition(from, to, actor) : false;
 }
 
 export function requiresQualityGate(to: EditorialStatus): boolean {
-  return ["ready_for_review", "owner_review", "approved", "scheduled", "published", "updated"].includes(to);
+  return [
+    "ready_for_review",
+    "owner_review",
+    "approved",
+    "scheduled",
+    "published",
+    "updated",
+  ].includes(to);
+}
+
+export function isApprovingOwner(approvedBy: string | undefined, actor: StaffActor): boolean {
+  return actor.active && actor.role === "super_admin" && approvedBy === actor.id;
 }

@@ -1,0 +1,7 @@
+TECH STORIES DAILY — proposed logo system
+
+Use the Primary logo for the publication header and media partner placements. Reversed files are transparent white designs intended for dark backgrounds. Stacked variants are for narrower layouts. The monogram and social avatar are intended for profiles and compact brand marks. Use the ICO or SVG favicon for browser tabs. SVG letterforms are outlined and do not require fonts. PNG assets are transparent except for the social avatars and favicon.
+
+Colors: Ink #101820, Signal #FF6940, Paper #F6F5F2, White #FFFFFF.
+
+This artwork is a proposed design; trademark clearance has not been performed.

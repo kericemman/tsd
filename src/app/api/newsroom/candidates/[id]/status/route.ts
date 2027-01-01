@@ -12,7 +12,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     await setCandidateStatus((await params).id, body.expectedStatus, body.status, auth.actor);
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
-    if (error instanceof z.ZodError) return Response.json({ code: "INVALID_INPUT" }, { status: 400 });
+    if (error instanceof z.ZodError)
+      return Response.json({ code: "INVALID_INPUT" }, { status: 400 });
     return newsroomError(error);
   }
 }

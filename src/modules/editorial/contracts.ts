@@ -1,24 +1,52 @@
 import { z } from "zod";
 
 export const editorialStatusSchema = z.enum([
-  "idea", "candidate", "researching", "draft", "editorial_review",
-  "ready_for_review", "owner_review", "approved", "scheduled",
-  "published", "hold", "rejected", "archived", "updated",
+  "idea",
+  "candidate",
+  "researching",
+  "draft",
+  "editorial_review",
+  "ready_for_review",
+  "owner_review",
+  "approved",
+  "scheduled",
+  "published",
+  "hold",
+  "rejected",
+  "archived",
+  "updated",
 ]);
 
 export type EditorialStatus = z.infer<typeof editorialStatusSchema>;
 
 export const contentTypeSchema = z.enum([
-  "news", "analysis", "explainer", "brief", "product_update", "opportunity",
-  "research_report", "daily_brief", "weekly_roundup", "live_developing",
+  "news",
+  "analysis",
+  "explainer",
+  "brief",
+  "product_update",
+  "opportunity",
+  "research_report",
+  "daily_brief",
+  "weekly_roundup",
+  "live_developing",
 ]);
 
 export const sourceAuthoritySchema = z.enum([
-  "primary", "trusted_secondary", "specialist_secondary", "discovery", "user_submitted",
+  "primary",
+  "trusted_secondary",
+  "specialist_secondary",
+  "discovery",
+  "user_submitted",
 ]);
 
 export const claimStatusSchema = z.enum([
-  "unverified", "partially_verified", "verified", "contested", "unsupported", "obsolete",
+  "unverified",
+  "partially_verified",
+  "verified",
+  "contested",
+  "unsupported",
+  "obsolete",
 ]);
 
 export const citationScopeSchema = z.enum(["article", "section", "claim"]);
@@ -64,20 +92,22 @@ export const evidenceLinkSchema = z.object({
   addedAt: timestamp,
 });
 
-export const citationSchema = z.object({
-  id: identifier,
-  sourceDocumentId: identifier,
-  scope: citationScopeSchema,
-  sectionId: identifier.optional(),
-  claimId: identifier.optional(),
-}).superRefine((citation, context) => {
-  if (citation.scope === "section" && !citation.sectionId) {
-    context.addIssue({ code: "custom", message: "Section citation requires sectionId" });
-  }
-  if (citation.scope === "claim" && !citation.claimId) {
-    context.addIssue({ code: "custom", message: "Claim citation requires claimId" });
-  }
-});
+export const citationSchema = z
+  .object({
+    id: identifier,
+    sourceDocumentId: identifier,
+    scope: citationScopeSchema,
+    sectionId: identifier.optional(),
+    claimId: identifier.optional(),
+  })
+  .superRefine((citation, context) => {
+    if (citation.scope === "section" && !citation.sectionId) {
+      context.addIssue({ code: "custom", message: "Section citation requires sectionId" });
+    }
+    if (citation.scope === "claim" && !citation.claimId) {
+      context.addIssue({ code: "custom", message: "Claim citation requires claimId" });
+    }
+  });
 
 export const mediaAssetSchema = z.object({
   id: identifier,

@@ -1,4 +1,4 @@
-# TDAG News
+# Tech Stories Daily
 
 Source-aware, human-controlled technology news and intelligence for Kenya, Africa and globally relevant developments. The public pages and an initial human newsroom are implemented. Publication remains closed until approved content, Atlas staging verification and launch decisions are complete.
 
@@ -22,9 +22,13 @@ Public liveness: `GET /api/health`. Internal readiness: `GET /api/internal/ready
 
 - [Approved project brief](docs/project-brief.md)
 - [Complete delivery roadmap](docs/delivery-roadmap.md)
+- [Intended workflow and small-deliverable ledger](docs/intended-workflow-backlog.md)
 - [Phase 0 working decisions](docs/phase-0-foundation.md)
 - [Phase 1 status and integration gates](docs/phase-1-status.md)
 - [Phase 3 public publication status](docs/phase-3-status.md)
 - [Phase 4 newsroom status and setup](docs/phase-4-status.md)
+- [TSD brand guidelines](docs/BRAND_GUIDELINES.md)
+- [Brand migration and verification status](docs/BRAND_MIGRATION_PLAN.md)
+- [Domain and DNS cutover runbook](docs/DOMAIN_AND_DNS_CONFIGURATION.md)
 
-The target production architecture is a Next.js web process and a separate BullMQ worker behind Nginx on a Hostinger VPS, with MongoDB Atlas as the managed database. No source item or AI output can publish automatically.
+The target production architecture is a Next.js web process and a separate BullMQ worker behind Nginx on a Hostinger VPS, with MongoDB Atlas as the managed database. Application branding is TSD; live domain cutover is pending. No source item or AI output can publish automatically.

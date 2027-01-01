@@ -16,3 +16,9 @@ test("claim citations require an explicit claim target", () => {
   assert.equal(citationSchema.safeParse(base).success, false);
   assert.equal(citationSchema.safeParse({ ...base, claimId: "claim-1" }).success, true);
 });
+
+test("owner can request research and writers can return the story to draft", () => {
+  assert.equal(mayTransition("owner_review", "researching", "owner"), true);
+  assert.equal(mayTransition("owner_review", "researching", "editor"), false);
+  assert.equal(mayTransition("researching", "draft", "writer"), true);
+});
