@@ -1,38 +1,39 @@
 import Link from "next/link";
 import Image from "next/image";
+import { HeaderDisclosure, SectionNav } from "@/components/section-nav";
 import { brand } from "@/modules/domain/brand";
+import { categories } from "@/modules/publication/categories";
 import { publicFeatures } from "@/modules/publication/features";
 import { currentPremiumUser } from "@/modules/premium/auth";
 
 const sections = [
-  ["Latest", "/latest"],
-  ["Kenya", "/kenya"],
-  ["Africa", "/africa"],
-  ["AI", "/ai"],
-  ["Business", "/business"],
-  ["Developers", "/developers"],
-  ["Opportunities", "/opportunities"],
-  ["Explainers", "/explainers"],
+  { label: "Latest", href: "/latest" },
+  { label: "Kenya", href: "/kenya" },
+  { label: "Africa", href: "/africa" },
+  { label: "AI", href: "/ai" },
+  { label: "Business", href: "/business" },
+  { label: "Startups", href: "/startups" },
+  { label: "Developers", href: "/developers" },
+  { label: "Cybersecurity", href: "/cybersecurity" },
+  { label: "Opportunities", href: "/opportunities" },
+  { label: "Explainers", href: "/explainers" },
 ] as const;
+
+const allSections = categories.map(({ slug, label }) => ({ label, href: `/${slug}` }));
 
 export async function SiteHeader({ preview = false }: { preview?: boolean }) {
   const user = preview ? null : await currentPremiumUser().catch(() => null);
   const features = publicFeatures();
+  const showAccount = !preview && (user || features.accounts);
   return (
     <>
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
       <header className="site-header">
-        <div className="masthead-top">
-          <div className="site-shell masthead-top-inner">
-            <span>Independent technology journalism for Africa</span>
-            <span>Kenya · Africa · The world</span>
-          </div>
-        </div>
-        <div className="site-shell masthead-main">
+        <div className="site-shell masthead">
           <Link
-            className="brand-logo brand-logo-header"
+            className="brand-logo"
             href={preview ? "/design-preview/article" : "/"}
             aria-label={`${brand.name} home`}
           >
@@ -46,11 +47,6 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
             />
           </Link>
           <div className="masthead-actions">
-            <span className="masthead-promise">
-              News that matters.
-              <br />
-              Context that stays.
-            </span>
             <Link className="header-search" href="/search" aria-label={`Search ${brand.name}`}>
               <svg
                 viewBox="0 0 24 24"
@@ -66,13 +62,12 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
             </Link>
             {features.brief && (
               <Link className="header-brief" href="/brief">
-                TSD Brief <span aria-hidden="true">↗</span>
+                TSD Brief
               </Link>
             )}
-            {!preview &&
-              (user || features.accounts) &&
+            {showAccount &&
               (user ? (
-                <details className="header-account-menu">
+                <HeaderDisclosure className="header-account-menu">
                   <summary>
                     My TSD account <span aria-hidden="true">⌄</span>
                   </summary>
@@ -83,7 +78,7 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
                       <button type="submit">Sign out</button>
                     </form>
                   </nav>
-                </details>
+                </HeaderDisclosure>
               ) : (
                 <>
                   <Link className="header-account-link" href="/sign-in">
@@ -94,66 +89,49 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
                   </Link>
                 </>
               ))}
-          </div>
-        </div>
-        <div className="site-nav-wrap">
-          <div className="site-shell site-nav-inner">
-            <nav className="header-nav" aria-label="Primary">
-              {sections.map(([name, href]) =>
-                preview ? (
-                  <span key={href}>{name}</span>
-                ) : (
-                  <Link key={href} href={href}>
-                    {name}
-                  </Link>
-                ),
-              )}
-            </nav>
-            <details className="header-menu">
+            <HeaderDisclosure className="header-menu">
               <summary>
-                <span>Explore</span>
                 <span className="menu-icon" aria-hidden="true">
                   <i />
                   <i />
                   <i />
                 </span>
+                <span>Menu</span>
               </summary>
-              <nav aria-label="Mobile primary">
-                {sections.map(([name, href]) =>
-                  preview ? (
-                    <span key={href}>{name}</span>
-                  ) : (
-                    <Link key={href} href={href}>
-                      {name}
-                    </Link>
-                  ),
-                )}
-                <Link href="/search">Search</Link>
-                {features.brief && <Link href="/brief">TSD Brief</Link>}
-                {!preview &&
-                  (user || features.accounts) &&
-                  (user ? (
-                    <>
-                      <Link href="/premium/account#membership">Subscription</Link>
-                      <Link href="/premium/account#preferences">News preferences</Link>
-                      <form action="/api/premium/auth/sign-out" method="post">
-                        <button type="submit" className="header-menu-signout">
-                          Sign out
-                        </button>
-                      </form>
-                    </>
-                  ) : (
-                    <>
-                      <Link href="/sign-in">Sign in</Link>
-                      <Link href="/register">Create account</Link>
-                    </>
-                  ))}
-              </nav>
-            </details>
-            <span className="nav-edition">Independent technology journalism</span>
+              <div className="header-menu-panel">
+                <SectionNav items={allSections} label="All sections" className="header-menu-nav" />
+                <nav className="header-menu-nav header-menu-secondary" aria-label="More">
+                  <Link href="/about">About us</Link>
+                  <Link href="/editorial-policy">Editorial policy</Link>
+                  {features.brief && <Link href="/brief">TSD Brief</Link>}
+                  {showAccount &&
+                    (user ? (
+                      <>
+                        <Link href="/premium/account#membership">Subscription</Link>
+                        <Link href="/premium/account#preferences">News preferences</Link>
+                        <form action="/api/premium/auth/sign-out" method="post">
+                          <button type="submit" className="header-menu-signout">
+                            Sign out
+                          </button>
+                        </form>
+                      </>
+                    ) : (
+                      <>
+                        <Link href="/sign-in">Sign in</Link>
+                        <Link href="/register">Create account</Link>
+                      </>
+                    ))}
+                </nav>
+              </div>
+            </HeaderDisclosure>
           </div>
         </div>
       </header>
+      <div className="site-nav">
+        <div className="site-shell">
+          <SectionNav items={sections} label="Sections" className="header-nav" />
+        </div>
+      </div>
     </>
   );
 }

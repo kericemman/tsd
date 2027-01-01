@@ -5,16 +5,14 @@ import type {
   PublicSource,
   PublishedArticle,
   RichTextPart,
+  StorySummary,
 } from "@/modules/publication/repository";
-import { PageFrame } from "./publication-ui";
+import { PageFrame, StoryLabel, StoryRow } from "./publication-ui";
+import { ShareStory } from "./share-story";
+import { formatLongDate, wasUpdatedLater } from "@/modules/publication/presentation";
 import { JsonLd } from "./json-ld";
 import { brand, publicByline } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
-
-const dateFormatter = new Intl.DateTimeFormat("en-KE", {
-  dateStyle: "long",
-  timeZone: "Africa/Nairobi",
-});
 
 function InlineParts({ parts, sources }: { parts: RichTextPart[]; sources: PublicSource[] }) {
   const byId = new Map(sources.map((source) => [source.id, source]));
@@ -149,7 +147,18 @@ function ArticleContentBlock({ block, sources }: { block: ArticleBlock; sources:
   }
 }
 
-export function ArticleView({ article }: { article: PublishedArticle }) {
+export function ArticleView({
+  article,
+  related = [],
+  shareable = false,
+}: {
+  article: PublishedArticle;
+  related?: StorySummary[];
+  shareable?: boolean;
+}) {
+  const outline = article.blocks.flatMap((block) =>
+    block.kind === "heading" && block.level === 2 ? [{ id: block.id, text: block.text }] : [],
+  );
   const canonical = `${publicSiteUrl()}/article/${encodeURIComponent(article.slug)}`;
   const byline = publicByline(article.authorName);
   const schema = {
@@ -179,23 +188,22 @@ export function ArticleView({ article }: { article: PublishedArticle }) {
       <div className="site-shell article-layout">
         <article>
           <header className="article-head">
-            <p className="eyebrow">
-              {article.category} · {article.type}
-            </p>
+            <StoryLabel category={article.category} type={article.type} />
             <h1>{article.headline}</h1>
             <p className="standfirst">{article.standfirst}</p>
             <div className="article-meta">
               <span>By {article.authorName}</span>
               <time dateTime={article.publishedAt}>
-                Published {dateFormatter.format(new Date(article.publishedAt))}
+                Published {formatLongDate(article.publishedAt)}
               </time>
-              {article.updatedAt && (
+              {wasUpdatedLater(article.publishedAt, article.updatedAt) && (
                 <time dateTime={article.updatedAt}>
-                  Updated {dateFormatter.format(new Date(article.updatedAt))}
+                  Updated {formatLongDate(article.updatedAt)}
                 </time>
               )}
               <span>{article.readingMinutes} min read</span>
             </div>
+            {shareable && <ShareStory url={canonical} headline={article.headline} />}
           </header>
           {article.hero && (
             <figure className="article-media hero-media">
@@ -216,7 +224,7 @@ export function ArticleView({ article }: { article: PublishedArticle }) {
               )}
             </figure>
           )}
-          <hr className="article-rule" />
+          {!article.hero && <hr className="article-rule" />}
           <div className="article-body">
             {article.blocks.map((block) => (
               <ArticleContentBlock key={block.id} block={block} sources={article.sources} />
@@ -226,7 +234,7 @@ export function ArticleView({ article }: { article: PublishedArticle }) {
             <aside className="correction-notice">
               <h2>Correction</h2>
               <time dateTime={article.correction.publishedAt}>
-                {dateFormatter.format(new Date(article.correction.publishedAt))}
+                {formatLongDate(article.correction.publishedAt)}
               </time>
               <p>{article.correction.note}</p>
             </aside>
@@ -238,7 +246,7 @@ export function ArticleView({ article }: { article: PublishedArticle }) {
                 {article.sources.map((source) => (
                   <li key={source.id} id={`source-${source.number}`}>
                     <a href={source.url} target="_blank" rel="noopener noreferrer">
-                      {source.publisher} — {source.title}
+                      {source.publisher}: {source.title}
                     </a>
                     <span>{source.authority}</span>
                   </li>
@@ -258,17 +266,44 @@ export function ArticleView({ article }: { article: PublishedArticle }) {
             </nav>
           )}
         </article>
-        <aside className="article-aside" aria-label="Article context">
-          <h2>Why this story matters</h2>
-          <p>
-            Tech Stories Daily connects important developments to evidence and explains their
-            relevance to Kenya, Africa and the wider technology world.
-          </p>
-          <div className="source-placeholder">
-            {article.sources.length} cited {article.sources.length === 1 ? "source" : "sources"}
-          </div>
-        </aside>
+        {(outline.length > 1 || article.sources.length > 0) && (
+          <aside className="article-aside" aria-label="About this story">
+            {outline.length > 1 && (
+              <nav aria-labelledby="outline-heading">
+                <h2 id="outline-heading">In this story</h2>
+                <ol>
+                  {outline.map((item) => (
+                    <li key={item.id}>
+                      <a href={`#${item.id}`}>{item.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              </nav>
+            )}
+            {article.sources.length > 0 && (
+              <p>
+                <a href="#sources-heading">
+                  {article.sources.length} {article.sources.length === 1 ? "source" : "sources"}
+                </a>{" "}
+                listed with this story
+              </p>
+            )}
+          </aside>
+        )}
       </div>
+      {related.length > 0 && (
+        <section className="site-shell article-related" aria-labelledby="related-heading">
+          <div className="section-heading">
+            <h2 id="related-heading">Read next</h2>
+            <Link href="/latest">See all stories</Link>
+          </div>
+          <div className="home-latest-grid">
+            {related.map((story) => (
+              <StoryRow key={story.id} story={story} compact />
+            ))}
+          </div>
+        </section>
+      )}
     </PageFrame>
   );
 }

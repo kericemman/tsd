@@ -1,7 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
 import type { StorySummary } from "@/modules/publication/repository";
+import { categories } from "@/modules/publication/categories";
+import { categoryLabel, formatStoryDate, storyTypeLabel } from "@/modules/publication/presentation";
 import { publicFeatures } from "@/modules/publication/features";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
@@ -32,7 +35,14 @@ export function SiteFooter() {
       <div className="site-shell">
         <div className="footer-top">
           <div className="footer-intro">
-            <strong className="footer-title">{brand.name}</strong>
+            <Image
+              className="footer-logo"
+              src={brand.assets.reversed}
+              alt={brand.name}
+              width={2400}
+              height={430}
+              unoptimized
+            />
             <p>Clear, verified technology news and intelligence for Kenya, Africa and the world.</p>
           </div>
           <nav aria-label="Explore coverage">
@@ -91,7 +101,7 @@ export function PageHeading({
 
 export function EmptyCoverage({
   title = "No stories published here yet",
-  detail = "Tech Stories Daily will show reviewed coverage here once an editor has approved it.",
+  detail = "Stories appear here once an editor has approved them.",
 }: {
   title?: string;
   detail?: string;
@@ -107,30 +117,122 @@ export function EmptyCoverage({
   );
 }
 
+export function StoryLabel({ category, type }: { category: string; type: string }) {
+  const typeLabel = storyTypeLabel(type, category);
+  return (
+    <p className="story-label">
+      <Link href={`/${category}`}>{categoryLabel(category)}</Link>
+      {typeLabel && <span>{typeLabel}</span>}
+    </p>
+  );
+}
+
+export function StoryRow({ story, compact = false }: { story: StorySummary; compact?: boolean }) {
+  return (
+    <article className={compact ? "story-row story-row-compact" : "story-row"}>
+      <div>
+        <StoryLabel category={story.category} type={story.type} />
+        <h3>
+          <Link href={`/article/${story.slug}`}>{story.headline}</Link>
+        </h3>
+        {!compact && <p>{story.standfirst}</p>}
+        <small>
+          <time dateTime={story.publishedAt}>{formatStoryDate(story.publishedAt)}</time>
+        </small>
+      </div>
+      {story.hero && (
+        // The headline is the link; the picture repeats it, so keyboards and screen readers skip it.
+        <Link
+          className="story-thumb"
+          href={`/article/${story.slug}`}
+          tabIndex={-1}
+          aria-hidden="true"
+        >
+          <Image
+            src={story.hero.src}
+            alt=""
+            width={story.hero.width}
+            height={story.hero.height}
+            unoptimized
+          />
+        </Link>
+      )}
+    </article>
+  );
+}
+
 export function StoryList({ stories }: { stories: StorySummary[] }) {
   if (!stories.length) return <EmptyCoverage />;
   return (
     <div className="story-list">
       {stories.map((story) => (
-        <article className="story-row" key={story.id}>
-          <p className="eyebrow">
-            {story.category} · {story.type}
-          </p>
-          <h2>
-            <Link href={`/article/${story.slug}`}>{story.headline}</Link>
-          </h2>
-          <p>{story.standfirst}</p>
-          <small>
-            {story.authorName} ·{" "}
-            <time dateTime={story.publishedAt}>
-              {new Intl.DateTimeFormat("en-KE", {
-                dateStyle: "medium",
-                timeZone: "Africa/Nairobi",
-              }).format(new Date(story.publishedAt))}
-            </time>
-          </small>
-        </article>
+        <StoryRow key={story.id} story={story} />
       ))}
     </div>
+  );
+}
+
+/** The main story of a page, with its picture when it has one. */
+export function LeadStory({ story }: { story: StorySummary }) {
+  return (
+    <article className={story.hero ? "lead-story" : "lead-story lead-story-text"}>
+      {story.hero && (
+        <Link
+          className="lead-picture"
+          href={`/article/${story.slug}`}
+          tabIndex={-1}
+          aria-hidden="true"
+        >
+          <Image
+            src={story.hero.src}
+            alt=""
+            width={story.hero.width}
+            height={story.hero.height}
+            priority
+            unoptimized
+          />
+        </Link>
+      )}
+      <StoryLabel category={story.category} type={story.type} />
+      <h2>
+        <Link href={`/article/${story.slug}`}>{story.headline}</Link>
+      </h2>
+      <p>{story.standfirst}</p>
+      <small>
+        {story.authorName} ·{" "}
+        <time dateTime={story.publishedAt}>{formatStoryDate(story.publishedAt)}</time>
+      </small>
+    </article>
+  );
+}
+
+export function HowWeReport() {
+  return (
+    <section className="how-we-report">
+      <h2>How we report</h2>
+      <ul>
+        <li>Sources are listed with the story, so you can check them yourself.</li>
+        <li>A person approves every story before it is published.</li>
+        <li>When we get something wrong, we correct it in public.</li>
+      </ul>
+      <Link href="/editorial-policy">Read our editorial policy</Link>
+    </section>
+  );
+}
+
+export function SectionDirectory({ current }: { current?: string }) {
+  return (
+    <nav className="section-directory" aria-label="Browse by section">
+      <ul>
+        {categories
+          .filter((category) => category.slug !== "latest" && category.slug !== current)
+          .map((category) => (
+            <li key={category.slug}>
+              <Link href={`/${category.slug}`}>{category.label}</Link>
+              <span>{category.description}</span>
+            </li>
+          ))}
+      </ul>
+    </nav>
   );
 }

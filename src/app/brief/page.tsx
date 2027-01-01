@@ -24,17 +24,19 @@ export default async function BriefIndexPage() {
           <div className="story-list">
             {briefs.map((brief) => (
               <article className="story-row" key={brief.id}>
-                <p className="eyebrow">Daily Brief</p>
-                <h2>
-                  <Link href={`/brief/${brief.slug}`}>{brief.title}</Link>
-                </h2>
-                <p>{brief.standfirst}</p>
-                <time dateTime={brief.publishedAt}>
-                  {new Intl.DateTimeFormat("en-KE", {
-                    dateStyle: "long",
-                    timeZone: "Africa/Nairobi",
-                  }).format(new Date(brief.publishedAt))}
-                </time>
+                <div>
+                  <p className="eyebrow">Daily Brief</p>
+                  <h2>
+                    <Link href={`/brief/${brief.slug}`}>{brief.title}</Link>
+                  </h2>
+                  <p>{brief.standfirst}</p>
+                  <time dateTime={brief.publishedAt}>
+                    {new Intl.DateTimeFormat("en-KE", {
+                      dateStyle: "long",
+                      timeZone: "Africa/Nairobi",
+                    }).format(new Date(brief.publishedAt))}
+                  </time>
+                </div>
               </article>
             ))}
           </div>

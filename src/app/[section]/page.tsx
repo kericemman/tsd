@@ -3,7 +3,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getCategory } from "@/modules/publication/categories";
 import { publicationRepository } from "@/modules/publication/repository";
-import { EmptyCoverage, PageFrame, PageHeading, StoryList } from "@/components/publication-ui";
+import {
+  EmptyCoverage,
+  PageFrame,
+  PageHeading,
+  SectionDirectory,
+  StoryList,
+} from "@/components/publication-ui";
 import { SubmissionForm } from "@/components/submission-form";
 
 type Props = { params: Promise<{ section: string }> };
@@ -115,11 +121,37 @@ export default async function SectionPage({
   const category = getCategory(section);
   if (category) {
     const stories = await publicationRepository.listStories({ category: section, limit: 30 });
+    const elsewhere =
+      stories.length || section === "latest"
+        ? []
+        : await publicationRepository.listStories({ limit: 4 });
     return (
       <PageFrame>
-        <PageHeading eyebrow="Coverage" title={category.label} description={category.description} />
-        <div className="site-shell standard-content">
-          <StoryList stories={stories} />
+        <PageHeading title={category.label} description={category.description} />
+        <div className="site-shell standard-content coverage-layout">
+          <div>
+            {stories.length ? (
+              <StoryList stories={stories} />
+            ) : (
+              <EmptyCoverage
+                title={
+                  section === "latest"
+                    ? "Our first story is on its way"
+                    : `No ${category.label} stories yet`
+                }
+              />
+            )}
+            {elsewhere.length > 0 && (
+              <section className="coverage-elsewhere">
+                <h2>Latest from other sections</h2>
+                <StoryList stories={elsewhere} />
+              </section>
+            )}
+          </div>
+          <aside>
+            <h2>{section === "latest" ? "Sections" : "More sections"}</h2>
+            <SectionDirectory current={section} />
+          </aside>
         </div>
       </PageFrame>
     );
@@ -131,7 +163,7 @@ export default async function SectionPage({
   const authors = page.kind === "authors" ? await publicationRepository.listAuthors() : [];
   return (
     <PageFrame>
-      <PageHeading eyebrow="Tech Stories Daily" title={page.title} description={page.description} />
+      <PageHeading title={page.title} description={page.description} />
       <div className="site-shell standard-content prose-page">
         {page.kind === "about" && (
           <>
@@ -166,19 +198,21 @@ export default async function SectionPage({
             <div className="story-list">
               {corrections.map((item) => (
                 <article className="story-row" key={item.id}>
-                  <h2>
-                    <Link href={`/article/${item.slug}`}>{item.headline}</Link>
-                  </h2>
-                  <p>{item.note}</p>
-                  <small>
-                    Corrected{" "}
-                    <time dateTime={item.correctedAt}>
-                      {new Intl.DateTimeFormat("en-KE", {
-                        dateStyle: "long",
-                        timeZone: "Africa/Nairobi",
-                      }).format(new Date(item.correctedAt))}
-                    </time>
-                  </small>
+                  <div>
+                    <h2>
+                      <Link href={`/article/${item.slug}`}>{item.headline}</Link>
+                    </h2>
+                    <p>{item.note}</p>
+                    <small>
+                      Corrected{" "}
+                      <time dateTime={item.correctedAt}>
+                        {new Intl.DateTimeFormat("en-KE", {
+                          dateStyle: "long",
+                          timeZone: "Africa/Nairobi",
+                        }).format(new Date(item.correctedAt))}
+                      </time>
+                    </small>
+                  </div>
                 </article>
               ))}
             </div>

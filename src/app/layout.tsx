@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import "@fontsource-variable/newsreader/wght.css";
+import "@fontsource-variable/newsreader/wght-italic.css";
 import "@fontsource-variable/manrope/wght.css";
 import "./globals.css";
+import "./publication.css";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
 

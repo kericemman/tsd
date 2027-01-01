@@ -18,11 +18,7 @@ export default async function SearchPage({
   const stories = query ? await publicationRepository.listStories({ query, limit: 30 }) : [];
   return (
     <PageFrame>
-      <PageHeading
-        eyebrow="Search"
-        title="Find what matters"
-        description="Search published Tech Stories Daily coverage."
-      />
+      <PageHeading title="Search" description="Search published Tech Stories Daily coverage." />
       <div className="site-shell standard-content">
         <form action="/search" method="get" className="search-form" role="search">
           <label htmlFor="site-search">Search stories</label>

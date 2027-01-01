@@ -36,5 +36,14 @@ export default async function ArticlePage({ params }: Props) {
   const { slug } = await params;
   const article = await publicationRepository.getArticle(slug);
   if (!article) notFound();
-  return <ArticleView article={article} />;
+  const [sameSection, latest] = await Promise.all([
+    publicationRepository.listStories({ category: article.category, limit: 5 }),
+    publicationRepository.listStories({ limit: 5 }),
+  ]);
+  const related = [
+    ...new Map([...sameSection, ...latest].map((story) => [story.id, story])).values(),
+  ]
+    .filter((story) => story.id !== article.id)
+    .slice(0, 4);
+  return <ArticleView article={article} related={related} shareable />;
 }
