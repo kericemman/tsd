@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 
 const params = { N: 16384, r: 8, p: 1 };
@@ -28,6 +29,12 @@ export function newSessionToken(): string {
 }
 export function tokenDigest(token: string): string {
   return createHash("sha256").update(token).digest("hex");
+}
+
+/** Visitor address set by the reverse proxy (Nginx X-Real-IP), or one shared bucket. */
+export function clientAddress(headers: Headers): string {
+  const value = headers.get("x-real-ip")?.trim() ?? "";
+  return isIP(value) ? value.toLowerCase() : "unknown";
 }
 
 function isLoopback(hostname: string): boolean {

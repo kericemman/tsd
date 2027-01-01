@@ -54,3 +54,7 @@ deny all;
 ```
 
 Validate Nginx with `nginx -t` and test from both an allowed and a disallowed network before applying it. Ensure the owner has a working VPN or stable exit IP to avoid self-lockout. Do not expose port 3000 publicly. Keep the public site and its static assets reachable normally. These settings have **not** been deployed or tested on Hostinger yet.
+
+## Visitor address and the sign-in limit
+
+The app counts failed staff sign-ins per email and network, and per network, using the `X-Real-IP` header set above. Always set it in Nginx so visitors cannot supply their own. Without it, all visitors share one limit, and repeated wrong passwords from anyone can block the owner for up to 15 minutes. When Cloudflare proxies the site, configure Nginx `set_real_ip_from` with Cloudflare's published ranges and `real_ip_header CF-Connecting-IP`, otherwise every visitor appears as a Cloudflare address.

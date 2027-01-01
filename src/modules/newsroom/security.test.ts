@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { hashPassword, newSessionToken, sameOrigin, tokenDigest, verifyPassword } from "./security";
+import {
+  clientAddress,
+  hashPassword,
+  newSessionToken,
+  sameOrigin,
+  tokenDigest,
+  verifyPassword,
+} from "./security";
 
 test("password hashes and session tokens do not expose secrets", async () => {
   const hash = await hashPassword("a-long-staff-passphrase");
@@ -128,4 +135,10 @@ test("mutations require the request origin", () => {
     ),
     false,
   );
+});
+
+test("the client address comes only from a valid proxy header", () => {
+  assert.equal(clientAddress(new Headers({ "x-real-ip": "203.0.113.10" })), "203.0.113.10");
+  assert.equal(clientAddress(new Headers({ "x-real-ip": "not an address" })), "unknown");
+  assert.equal(clientAddress(new Headers({ "x-forwarded-for": "203.0.113.10" })), "unknown");
 });

@@ -1,3 +1,4 @@
+import { localRedirect } from "@/lib/local-redirect";
 import { confirmEmailSubscription } from "@/modules/email/store";
 import { sendWelcome } from "@/modules/email/messages";
 import { sameOrigin } from "@/modules/newsroom/security";
@@ -11,5 +12,5 @@ export async function POST(request: Request) {
   if (!subscriber)
     return new Response("This confirmation link is invalid or expired", { status: 400 });
   await sendWelcome(subscriber.id, subscriber.email);
-  return Response.redirect(new URL("/email/confirmed", request.url), 303);
+  return localRedirect("/email/confirmed");
 }

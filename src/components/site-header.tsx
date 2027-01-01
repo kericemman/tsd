@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { brand } from "@/modules/domain/brand";
+import { publicFeatures } from "@/modules/publication/features";
 import { currentPremiumUser } from "@/modules/premium/auth";
 
 const sections = [
@@ -16,6 +17,7 @@ const sections = [
 
 export async function SiteHeader({ preview = false }: { preview?: boolean }) {
   const user = preview ? null : await currentPremiumUser().catch(() => null);
+  const features = publicFeatures();
   return (
     <>
       <a className="skip-link" href="#main-content">
@@ -62,10 +64,13 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
               </svg>
               <span>Search</span>
             </Link>
-            <Link className="header-brief" href="/brief">
-              TSD Brief <span aria-hidden="true">↗</span>
-            </Link>
+            {features.brief && (
+              <Link className="header-brief" href="/brief">
+                TSD Brief <span aria-hidden="true">↗</span>
+              </Link>
+            )}
             {!preview &&
+              (user || features.accounts) &&
               (user ? (
                 <details className="header-account-menu">
                   <summary>
@@ -124,8 +129,9 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
                   ),
                 )}
                 <Link href="/search">Search</Link>
-                <Link href="/brief">TSD Brief</Link>
+                {features.brief && <Link href="/brief">TSD Brief</Link>}
                 {!preview &&
+                  (user || features.accounts) &&
                   (user ? (
                     <>
                       <Link href="/premium/account#membership">Subscription</Link>

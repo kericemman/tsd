@@ -1,9 +1,11 @@
+import { localRedirect } from "@/lib/local-redirect";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { staffCookieName } from "@/modules/newsroom/auth";
 import {
   hashPassword,
   newSessionToken,
+  clientAddress,
   sameOrigin,
   verifyPassword,
 } from "@/modules/newsroom/security";
@@ -23,10 +25,7 @@ const loginSchema = z.object({ email: z.email().max(254), password: z.string().m
 const dummyHash = hashPassword("unused-login-timing-placeholder");
 
 export async function POST(request: Request) {
-  if (!sameOrigin(request))
-    return NextResponse.redirect(new URL("/newsroom/sign-in?error=origin", request.url), {
-      status: 303,
-    });
+  if (!sameOrigin(request)) return localRedirect("/newsroom/sign-in?error=origin");
   const contentType = request.headers.get("content-type") ?? "";
   if (!contentType.includes("application/x-www-form-urlencoded"))
     return new Response("Invalid request", { status: 415 });
@@ -37,19 +36,19 @@ export async function POST(request: Request) {
     email: form.get("email"),
     password: form.get("password"),
   });
-  const failure = () =>
-    NextResponse.redirect(new URL("/newsroom/sign-in?error=credentials", request.url), {
-      status: 303,
-    });
+  const failure = () => localRedirect("/newsroom/sign-in?error=credentials");
   if (!parsed.success) return failure();
   const email = parsed.data.email.toLowerCase().trim();
-  const key = email;
+  // Counted per address and network, so one visitor cannot lock out the owner.
+  const network = clientAddress(request.headers);
+  const key = `staff:${network}:${email}`;
   let step = "check_login_limit";
   try {
-    if (!(await consumeLoginAttempt(key)))
-      return NextResponse.redirect(new URL("/newsroom/sign-in?error=rate", request.url), {
-        status: 303,
-      });
+    if (
+      !(await consumeLoginAttempt(`staff-network:${network}`, 50)) ||
+      !(await consumeLoginAttempt(key))
+    )
+      return localRedirect("/newsroom/sign-in?error=rate");
     step = "load_staff_account";
     const user = await getStaffByEmail(email);
     step = "verify_password";
@@ -69,7 +68,7 @@ export async function POST(request: Request) {
     await createStaffSession(user.id, token);
     step = "record_successful_sign_in";
     await recordSecurityEvent(email, "login_success", user.id);
-    const response = NextResponse.redirect(new URL("/newsroom", request.url), { status: 303 });
+    const response = localRedirect("/newsroom");
     response.cookies.set(staffCookieName, token, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -84,9 +83,7 @@ export async function POST(request: Request) {
       error && typeof error === "object" && "code" in error ? String(error.code) : "unknown";
     const code = /^[A-Z0-9_]{1,40}$/i.test(candidateCode) ? candidateCode : "unknown";
     console.error("Newsroom sign-in dependency failed", { step, code });
-    return NextResponse.redirect(new URL("/newsroom/sign-in?error=unavailable", request.url), {
-      status: 303,
-    });
+    return localRedirect("/newsroom/sign-in?error=unavailable");
   }
 }
 

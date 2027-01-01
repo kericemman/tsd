@@ -24,6 +24,24 @@ const stageLabels: Record<string, string> = {
   ready_for_owner: "Owner review",
 };
 
+const runProblems: Record<string, string> = {
+  AUTOMATION_NOT_READY:
+    "Story selection is switched off. Turn it on in Automation controls, then try again.",
+  DAILY_RUN_LIMIT: "Today's run limit is used up. Selection resumes tomorrow.",
+  WINDOW_ALREADY_RUN:
+    "This time window has already run. Stories are checked again at the next one.",
+  QUEUE_UNAVAILABLE:
+    "The job queue is not responding. Check that Redis and the worker are running.",
+};
+
+async function runProblem(response: Response): Promise<string> {
+  const code = await response
+    .json()
+    .then((body: { code?: string }) => body.code ?? "")
+    .catch(() => "");
+  return runProblems[code] ?? "Stories could not be checked just now. Try again shortly.";
+}
+
 export function AutomationRunConsole({ initial }: { initial: AutomationSettingsRecord }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
@@ -63,8 +81,7 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
     setMessage("");
     try {
       const response = await fetch("/api/newsroom/automation/run", { method: "POST" });
-      if (!response.ok)
-        throw new Error("Could not queue evaluation. Check automation settings and Redis.");
+      if (!response.ok) throw new Error(await runProblem(response));
       setMessage("Candidate evaluation queued. Open Stories in preparation to monitor each stage.");
       router.refresh();
     } catch (error) {
@@ -86,7 +103,18 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
           reason: running
             ? "Owner paused automation from dashboard."
             : "Owner started automation from dashboard.",
-          values: { ...values, automationEnabled: true, globalPaused: running },
+          values: {
+            ...values,
+            automationEnabled: true,
+            globalPaused: running,
+            // Starting means choosing stories too; neither switch runs AI or publishes.
+            ...(running
+              ? {}
+              : {
+                  automaticCandidateSelectionEnabled: true,
+                  automaticProductionJobCreationEnabled: true,
+                }),
+          },
         }),
       });
       const data = await response.json();
@@ -104,7 +132,7 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
         setMessage(
           run.ok
             ? "Candidate evaluation queued. Follow progress in Stories in preparation."
-            : "Automation enabled. Immediate queue submission was unavailable; the worker will retry on its next scheduled cycle.",
+            : `Automation is on. ${await runProblem(run)}`,
         );
       }
       router.refresh();
@@ -162,7 +190,7 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
       </div>
       <p className="automation-live-caption">
         {settings.paidAiExecutionEnabled
-          ? `Paid text enabled · USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} total cap`
+          ? `Paid text enabled · USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} ${settings.aiBudgetPeriod === "daily" ? "per day" : "in total, no reset"}`
           : "Paid AI is disabled."}{" "}
         Owner approval remains required.
       </p>

@@ -51,7 +51,10 @@ async function main(): Promise<void> {
 
     const successfulResponse = await POST(signInRequest(email, password));
     assert.equal(successfulResponse.status, 303);
-    assert.equal(new URL(successfulResponse.headers.get("location")!).pathname, "/newsroom");
+    assert.equal(
+      new URL(successfulResponse.headers.get("location")!, "http://localhost").pathname,
+      "/newsroom",
+    );
     const cookie = successfulResponse.headers.get("set-cookie");
     assert.ok(cookie?.startsWith(`${staffCookieName}=`), "sign-in should set the staff cookie");
     const token = cookie?.slice(staffCookieName.length + 1).split(";", 1)[0];
@@ -63,7 +66,9 @@ async function main(): Promise<void> {
     const failedResponse = await POST(signInRequest(email, `${password}-wrong`));
     assert.equal(failedResponse.status, 303);
     assert.equal(
-      new URL(failedResponse.headers.get("location")!).searchParams.get("error"),
+      new URL(failedResponse.headers.get("location")!, "http://localhost").searchParams.get(
+        "error",
+      ),
       "credentials",
     );
     assert.equal(failedResponse.headers.get("set-cookie"), null);

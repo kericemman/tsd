@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { PageFrame, StoryList } from "@/components/publication-ui";
+import { publicFeatures } from "@/modules/publication/features";
 import { publicationRepository } from "@/modules/publication/repository";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export default async function HomePage() {
     publicationRepository.listBriefs(1),
   ]);
   const lead = stories[0];
+  const features = publicFeatures();
   return (
     <PageFrame>
       <section className="home-intro site-shell">
@@ -56,33 +58,40 @@ export default async function HomePage() {
             <StoryList stories={stories.slice(lead ? 1 : 0, 7)} />
           </section>
         </div>
-        <aside className="home-side">
-          <section>
-            <p className="eyebrow">TSD Brief</p>
-            <h2>Make sense of the day.</h2>
-            {briefs[0] ? (
-              <Link href={`/brief/${briefs[0].slug}`}>{briefs[0].title}</Link>
-            ) : (
-              <p>
-                The daily briefing will appear here once the newsroom publishes its first edition.
-              </p>
+        {(features.brief || features.forYou) && (
+          <aside className="home-side">
+            {features.brief && (
+              <section>
+                <p className="eyebrow">TSD Brief</p>
+                <h2>Make sense of the day.</h2>
+                {briefs[0] ? (
+                  <Link href={`/brief/${briefs[0].slug}`}>{briefs[0].title}</Link>
+                ) : (
+                  <p>
+                    The daily briefing will appear here once the newsroom publishes its first
+                    edition.
+                  </p>
+                )}
+                <Link href="/brief">
+                  Explore the brief <span aria-hidden="true">→</span>
+                </Link>
+              </section>
             )}
-            <Link href="/brief">
-              Explore the brief <span aria-hidden="true">→</span>
-            </Link>
-          </section>
-          <section>
-            <p className="eyebrow">Focus</p>
-            <h2>What matters to you?</h2>
-            <p>
-              Follow the topics and roles that shape your work. Personalization will be available as
-              accounts open.
-            </p>
-            <Link href="/for-you">
-              About For You <span aria-hidden="true">→</span>
-            </Link>
-          </section>
-        </aside>
+            {features.forYou && (
+              <section>
+                <p className="eyebrow">Focus</p>
+                <h2>What matters to you?</h2>
+                <p>
+                  Follow the topics and roles that shape your work. Personalization will be
+                  available as accounts open.
+                </p>
+                <Link href="/for-you">
+                  About For You <span aria-hidden="true">→</span>
+                </Link>
+              </section>
+            )}
+          </aside>
+        )}
       </div>
       <section className="home-sections site-shell" aria-label="Coverage areas">
         <div className="section-heading">

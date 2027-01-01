@@ -1,3 +1,4 @@
+import { localRedirect } from "@/lib/local-redirect";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { sameOrigin } from "@/modules/newsroom/security";
@@ -7,21 +8,22 @@ import { safePublicReturnTo } from "@/modules/premium/navigation";
 
 export const dynamic = "force-dynamic";
 
-async function startGoogle(
-  request: Request,
-  values: { returnTo?: string | null; plan?: string | null; registrationAcceptedAt?: string },
-) {
+async function startGoogle(values: {
+  returnTo?: string | null;
+  plan?: string | null;
+  registrationAcceptedAt?: string;
+}) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const failurePath = values.registrationAcceptedAt
-    ? "/register?error=google"
-    : "/sign-in?error=google";
+  const failurePath = values.registrationAcceptedAt ? "/register" : "/sign-in";
   const plan = values.plan?.match(/^[a-z0-9-]{2,50}$/) ? values.plan : undefined;
   if (!clientId || !clientSecret) {
-    const failureUrl = new URL(failurePath, request.url);
-    failureUrl.searchParams.set("returnTo", safePublicReturnTo(values.returnTo));
-    if (plan) failureUrl.searchParams.set("plan", plan);
-    return NextResponse.redirect(failureUrl);
+    const query = new URLSearchParams({
+      error: "google",
+      returnTo: safePublicReturnTo(values.returnTo),
+    });
+    if (plan) query.set("plan", plan);
+    return localRedirect(`${failurePath}?${query}`);
   }
   const state = randomBytes(32).toString("base64url");
   const nonce = randomBytes(32).toString("base64url");
@@ -67,7 +69,7 @@ async function startGoogle(
 
 export async function GET(request: Request) {
   const params = new URL(request.url).searchParams;
-  return startGoogle(request, { returnTo: params.get("returnTo"), plan: params.get("plan") });
+  return startGoogle({ returnTo: params.get("returnTo"), plan: params.get("plan") });
 }
 
 export async function POST(request: Request) {
@@ -76,16 +78,14 @@ export async function POST(request: Request) {
   if (!form) return new Response("Invalid form", { status: 400 });
   const values = { returnTo: form.get("returnTo"), plan: form.get("plan") };
   if (process.env.PUBLIC_ACCOUNTS_OPEN !== "true" || form.get("terms") !== "yes") {
-    const failureUrl = new URL("/register", request.url);
-    failureUrl.searchParams.set(
-      "error",
-      process.env.PUBLIC_ACCOUNTS_OPEN !== "true" ? "closed" : "terms",
-    );
-    failureUrl.searchParams.set("returnTo", safePublicReturnTo(values.returnTo));
-    if (values.plan?.match(/^[a-z0-9-]{2,50}$/)) failureUrl.searchParams.set("plan", values.plan);
-    return NextResponse.redirect(failureUrl, { status: 303 });
+    const query = new URLSearchParams({
+      error: process.env.PUBLIC_ACCOUNTS_OPEN !== "true" ? "closed" : "terms",
+      returnTo: safePublicReturnTo(values.returnTo),
+    });
+    if (values.plan?.match(/^[a-z0-9-]{2,50}$/)) query.set("plan", values.plan);
+    return localRedirect(`/register?${query}`);
   }
-  return startGoogle(request, {
+  return startGoogle({
     ...values,
     registrationAcceptedAt: new Date().toISOString(),
   });

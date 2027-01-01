@@ -1123,7 +1123,12 @@ async function createProductionJob(
         liveSettings?.maxActiveProductionJobs ?? automationSettings.maxActiveProductionJobs;
       if (activeJobs >= activeLimit) throw new Error("PRODUCTION_CAPACITY_FULL");
       if (selectionMode === "automatic") {
-        if (activeJobs >= (liveSettings?.maxProductionConcurrency ?? activeLimit))
+        // A story waiting for a person must not hold back the next automatic one.
+        const workingJobs = await c.jobs.countDocuments(
+          { state: { $in: ["queued", "running"] } },
+          { session },
+        );
+        if (workingJobs >= (liveSettings?.maxProductionConcurrency ?? activeLimit))
           throw new Error("PRODUCTION_CONCURRENCY_FULL");
         const capacity = await c.selectionDaily.updateOne(
           { day, selected: { $lt: automationSettings.maxAutomaticallySelectedPerDay } },

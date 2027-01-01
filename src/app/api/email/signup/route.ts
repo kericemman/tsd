@@ -1,3 +1,4 @@
+import { localRedirect } from "@/lib/local-redirect";
 import { emailSchema, requestEmailSubscription } from "@/modules/email/store";
 import { emailForSubscriber } from "@/modules/email/store";
 import { sendConfirmation } from "@/modules/email/messages";
@@ -20,8 +21,8 @@ export async function POST(request: Request) {
   const raw = await request.text();
   if (raw.length > 4000) return new Response("Request too large", { status: 413 });
   const form = new URLSearchParams(raw);
-  const destination = new URL("/?signup=check-email", request.url);
-  if (form.get("website")) return Response.redirect(destination, 303);
+  const destination = "/?signup=check-email";
+  if (form.get("website")) return localRedirect(destination);
   if (form.get("consent") !== "yes") return new Response("Consent is required", { status: 400 });
   const email = emailSchema.safeParse(form.get("email"));
   if (!email.success) return new Response("Enter a valid email address", { status: 400 });
@@ -32,5 +33,5 @@ export async function POST(request: Request) {
     const to = await emailForSubscriber(result.subscriberId);
     if (to) await sendConfirmation(result.subscriberId, to, result.token);
   }
-  return Response.redirect(destination, 303);
+  return localRedirect(destination);
 }

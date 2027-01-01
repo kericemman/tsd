@@ -12,6 +12,8 @@ export type EligibilityFacts = {
   distinctSourceCount: number;
   dailySelections: number;
   activeProductionJobs: number;
+  /** Jobs queued or running now. Stories waiting for a person are not included. */
+  workingProductionJobs: number;
   now?: number;
 };
 
@@ -83,7 +85,7 @@ export function evaluateCandidateEligibility(
     block("The daily automatic selection limit has been reached.");
   if (facts.activeProductionJobs >= settings.maxActiveProductionJobs)
     block("Active production capacity is full.");
-  if (facts.activeProductionJobs >= settings.maxProductionConcurrency)
+  if (facts.workingProductionJobs >= settings.maxProductionConcurrency)
     block("Automatic production concurrency is full.");
 
   if (!blockers.length) {

@@ -12,6 +12,8 @@ export const automationSettingsSchema = z.object({
   automaticEvidencePreparationEnabled: z.literal(false),
   paidAiExecutionEnabled: z.boolean(),
   dailyAiBudgetCents: z.number().int().min(0).max(100).default(0),
+  /** "total" never resets. "daily" resets at midnight in Nairobi and is an owner choice. */
+  aiBudgetPeriod: z.enum(["total", "daily"]).default("total"),
   scheduleHours: z.number().int().min(1).max(24).default(2),
   maxRunsPerDay: z.number().int().min(1).max(24).default(12),
   deliveryPreference: z.enum(["newsroom", "newsroom_email"]).default("newsroom"),
@@ -45,6 +47,7 @@ export const defaultAutomationSettings: AutomationSettingsValues = {
   automaticEvidencePreparationEnabled: false,
   paidAiExecutionEnabled: false,
   dailyAiBudgetCents: 0,
+  aiBudgetPeriod: "total",
   scheduleHours: 2,
   maxRunsPerDay: 12,
   deliveryPreference: "newsroom",

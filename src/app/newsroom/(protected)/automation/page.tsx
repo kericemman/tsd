@@ -68,7 +68,7 @@ export default async function AutomationPage() {
             <dt>Daily budget</dt>
             <dd>
               {settings.paidAiExecutionEnabled
-                ? `USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} total automation cap`
+                ? `USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} ${settings.aiBudgetPeriod === "daily" ? "per day" : "in total, no reset"}`
                 : config.AI_DAILY_BUDGET_USD_CENTS
                   ? `USD ${(config.AI_DAILY_BUDGET_USD_CENTS / 100).toFixed(2)}`
                   : "Unset · paid requests blocked"}

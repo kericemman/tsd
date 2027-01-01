@@ -89,16 +89,21 @@ const info: Record<
   },
 };
 
+/** Finished pages only. Draft policies and unbuilt features stay out of search. */
+const indexedPages = new Set(["about", "authors", "corrections"]);
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { section } = await params;
   const category = getCategory(section);
   const page = info[section];
   if (!category && !page) return { title: "Not found", robots: { index: false } };
+  const indexable =
+    process.env.PUBLICATION_LIVE === "true" && Boolean(category || indexedPages.has(section));
   return {
     title: `${category?.label ?? page.title}`,
     description: category?.description ?? page.description,
     alternates: { canonical: `/${section}` },
-    robots: { index: false, follow: true },
+    robots: { index: indexable, follow: true },
   };
 }
 
@@ -121,6 +126,8 @@ export default async function SectionPage({
   }
   const page = info[section];
   if (!page) notFound();
+  const corrections =
+    page.kind === "corrections" ? await publicationRepository.listCorrections() : [];
   const authors = page.kind === "authors" ? await publicationRepository.listAuthors() : [];
   return (
     <PageFrame>
@@ -154,12 +161,33 @@ export default async function SectionPage({
             <p>This page is currently a publication draft and is excluded from search indexing.</p>
           </>
         )}
-        {page.kind === "corrections" && (
-          <EmptyCoverage
-            title="No corrections to display"
-            detail="Published correction notices will appear here with dates and links to the affected stories."
-          />
-        )}
+        {page.kind === "corrections" &&
+          (corrections.length ? (
+            <div className="story-list">
+              {corrections.map((item) => (
+                <article className="story-row" key={item.id}>
+                  <h2>
+                    <Link href={`/article/${item.slug}`}>{item.headline}</Link>
+                  </h2>
+                  <p>{item.note}</p>
+                  <small>
+                    Corrected{" "}
+                    <time dateTime={item.correctedAt}>
+                      {new Intl.DateTimeFormat("en-KE", {
+                        dateStyle: "long",
+                        timeZone: "Africa/Nairobi",
+                      }).format(new Date(item.correctedAt))}
+                    </time>
+                  </small>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <EmptyCoverage
+              title="No corrections to display"
+              detail="Published correction notices will appear here with dates and links to the affected stories."
+            />
+          ))}
         {page.kind === "authors" && (
           <div className="author-list">
             {authors.map((author) => (

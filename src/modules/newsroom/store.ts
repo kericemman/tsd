@@ -373,7 +373,7 @@ export async function resetSuperAdminPassword(passwordHash: string): Promise<str
   return owner.email;
 }
 
-export async function consumeLoginAttempt(key: string): Promise<boolean> {
+export async function consumeLoginAttempt(key: string, limit = 10): Promise<boolean> {
   await ensureNewsroomIndexes();
   const c = await collections();
   const now = new Date();
@@ -391,7 +391,7 @@ export async function consumeLoginAttempt(key: string): Promise<boolean> {
     ],
     { upsert: true, returnDocument: "after" },
   );
-  return (attempt?.count ?? 11) <= 10;
+  return (attempt?.count ?? limit + 1) <= limit;
 }
 
 export async function clearLoginAttempts(key: string): Promise<void> {
@@ -920,6 +920,22 @@ export async function listPublicStories(
     .find(filter)
     .sort({ publishedAt: -1 })
     .limit(Math.min(input.limit ?? 30, 1000))
+    .toArray();
+  return records.map((record) => storyRecordSchema.parse(record));
+}
+
+/** Published stories carrying a correction notice, newest correction first. */
+export async function listCorrectedStories(limit = 100): Promise<StoryRecord[]> {
+  if (process.env.PUBLICATION_LIVE !== "true") return [];
+  const c = await collections();
+  const records = await c.stories
+    .find({
+      status: { $in: ["published", "updated"] },
+      publishedAt: { $lte: new Date().toISOString() },
+      "correction.note": { $type: "string" },
+    })
+    .sort({ "correction.publishedAt": -1 })
+    .limit(limit)
     .toArray();
   return records.map((record) => storyRecordSchema.parse(record));
 }

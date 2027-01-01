@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { localRedirect } from "@/lib/local-redirect";
 import { consumeOAuthState, signInWithGoogle } from "@/modules/premium/auth-store";
 import { premiumCookieName } from "@/modules/premium/auth";
 import { publicDestination } from "@/modules/premium/navigation";
@@ -9,11 +9,10 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const state = url.searchParams.get("state") ?? "";
   const fail = (error = "google", returnTo?: string, plan?: string) => {
-    const failureUrl = new URL("/sign-in", request.url);
-    failureUrl.searchParams.set("error", error);
-    if (returnTo) failureUrl.searchParams.set("returnTo", returnTo);
-    if (plan) failureUrl.searchParams.set("plan", plan);
-    const response = NextResponse.redirect(failureUrl);
+    const query = new URLSearchParams({ error });
+    if (returnTo) query.set("returnTo", returnTo);
+    if (plan) query.set("plan", plan);
+    const response = localRedirect(`/sign-in?${query}`);
     response.cookies.set("tsd_google_state", "", {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -65,7 +64,7 @@ export async function GET(request: Request) {
   );
   if (!result) return fail("account", saved.returnTo, saved.plan);
   const destination = publicDestination(saved.returnTo, saved.plan);
-  const response = NextResponse.redirect(new URL(destination, request.url));
+  const response = localRedirect(destination);
   response.cookies.set(premiumCookieName, result.sessionToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",

@@ -75,6 +75,7 @@ test("candidate evaluation explains disabled policy and does not admit it", () =
       distinctSourceCount: 1,
       dailySelections: 0,
       activeProductionJobs: 0,
+      workingProductionJobs: 0,
       now,
     },
     defaultAutomationSettings,
@@ -102,6 +103,7 @@ test("candidate evaluation applies age, region, credibility, duplicate and capac
       distinctSourceCount: 1,
       dailySelections: 0,
       activeProductionJobs: 0,
+      workingProductionJobs: 0,
       now,
     },
     settings,
@@ -116,10 +118,46 @@ test("candidate evaluation applies age, region, credibility, duplicate and capac
       distinctSourceCount: 0,
       dailySelections: settings.maxAutomaticallySelectedPerDay,
       activeProductionJobs: settings.maxActiveProductionJobs,
+      workingProductionJobs: settings.maxActiveProductionJobs,
       now: now + 24 * 60 * 60_000,
     },
     { ...settings, eligibleRegions: ["Kenya"], maximumCandidateAgeHours: 1 },
   );
   assert.equal(blocked.eligible, false);
   assert.ok(blocked.blockers.length >= 7);
+});
+
+test("stories waiting for a person do not block the next automatic selection", () => {
+  const settings = {
+    ...defaultAutomationSettings,
+    automationEnabled: true,
+    globalPaused: false,
+    automaticCandidateSelectionEnabled: true,
+    automaticProductionJobCreationEnabled: true,
+  };
+  const facts = {
+    candidate,
+    source,
+    existingProductionJob: false,
+    publishedRelatedStory: false,
+    distinctSourceCount: 1,
+    dailySelections: 0,
+    activeProductionJobs: 1,
+    workingProductionJobs: 0,
+    now,
+  };
+  assert.equal(evaluateCandidateEligibility(facts, settings).eligible, true);
+  assert.equal(
+    evaluateCandidateEligibility({ ...facts, workingProductionJobs: 1 }, settings).eligible,
+    false,
+  );
+  assert.equal(
+    evaluateCandidateEligibility({ ...facts, activeProductionJobs: 10 }, settings).eligible,
+    false,
+  );
+});
+
+test("the AI budget stays a one-off total until the owner picks a daily reset", () => {
+  const { aiBudgetPeriod: _period, ...older } = defaultAutomationSettings;
+  assert.equal(automationSettingsSchema.parse(older).aiBudgetPeriod, "total");
 });

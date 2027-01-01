@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+// Private pages use the "same-origin" referrer policy. With "no-referrer", browsers send
+// "Origin: null" on form posts, and the production origin check then rejects sign-in.
 const nextConfig: NextConfig = {
   distDir: process.env.TSD_REVIEW_SERVER === "true" ? ".next-review" : ".next",
   reactStrictMode: true,
@@ -21,7 +23,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; form-action 'self'" },
         ],
       },
@@ -30,7 +32,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
       {
@@ -38,7 +40,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'; form-action 'self'" },
         ],
       },
@@ -47,7 +49,7 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "Cache-Control", value: "no-store" },
           { key: "X-Robots-Tag", value: "noindex, nofollow" },
-          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Referrer-Policy", value: "same-origin" },
         ],
       },
     ];

@@ -214,10 +214,11 @@ export async function recordEmailEvent(
           : type === "email.failed"
             ? "failed"
             : null;
-  if (status) await c.deliveries.updateOne(
-    { providerMessageId },
-    { $set: { status, updatedAt: new Date().toISOString() } },
-  );
+  if (status)
+    await c.deliveries.updateOne(
+      { providerMessageId },
+      { $set: { status, updatedAt: new Date().toISOString() } },
+    );
   if (status === "bounced" || status === "complained")
     await c.subscribers.updateOne(
       { email: recipient.toLowerCase() },

@@ -98,8 +98,8 @@ export default async function PremiumPage() {
                 {user ? "Open your account" : registrationOpen ? "Create your account" : "Sign in"}{" "}
                 <span aria-hidden="true">↗</span>
               </Link>
-              <Link className="premium-quiet-link" href="/brief">
-                Read the free TSD Brief →
+              <Link className="premium-quiet-link" href="/latest">
+                Read the latest stories →
               </Link>
             </div>
             <p className="premium-hero-fine">

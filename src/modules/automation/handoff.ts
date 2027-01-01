@@ -93,9 +93,10 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
 
   const c = await collections();
   const today = dayKey();
-  const [dailyRecord, activeJobs] = await Promise.all([
+  const [dailyRecord, activeJobs, workingJobs] = await Promise.all([
     c.daily.findOne({ day: today }),
     c.jobs.countDocuments({ state: { $in: ["queued", "running", "needs_attention"] } }),
+    c.jobs.countDocuments({ state: { $in: ["queued", "running"] } }),
   ]);
   const daily = dailyRecord?.selected ?? 0;
   const candidates = await c.candidates
@@ -117,6 +118,7 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
         distinctSourceCount: 1,
         dailySelections: 0,
         activeProductionJobs: 0,
+        workingProductionJobs: 0,
       },
       settings,
     ).priority.score;
@@ -129,6 +131,7 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
         distinctSourceCount: 1,
         dailySelections: 0,
         activeProductionJobs: 0,
+        workingProductionJobs: 0,
       },
       settings,
     ).priority.score;
@@ -137,6 +140,7 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
 
   let selectionCount = daily;
   let activeCount = activeJobs;
+  let workingCount = workingJobs;
   for (const { candidate } of priorities) {
     const source = sourceMap.get(candidate.sourceId) ?? null;
     const cluster = candidate.clusterId
@@ -169,6 +173,7 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
         distinctSourceCount: activeDistinctSources,
         dailySelections: selectionCount,
         activeProductionJobs: activeCount,
+        workingProductionJobs: workingCount,
       },
       settings,
     );
@@ -222,6 +227,7 @@ export async function evaluateAndHandoffCandidates(input: { limit?: number } = {
         counts.selected++;
         selectionCount++;
         activeCount++;
+        workingCount++;
       } else {
         counts.blocked++;
       }

@@ -1,3 +1,4 @@
+import { localRedirect } from "@/lib/local-redirect";
 import { submissionInputSchema, createSubmission } from "@/modules/newsroom/submission";
 import { sameOrigin } from "@/modules/newsroom/security";
 import { consumeLoginAttempt } from "@/modules/newsroom/store";
@@ -11,7 +12,7 @@ export async function POST(request: Request) {
   const raw = await request.text();
   if (raw.length > 20_000) return new Response("Submission too large", { status: 413 });
   const form = new URLSearchParams(raw);
-  if (form.get("website")) return Response.redirect(new URL("/submit?sent=1", request.url), 303);
+  if (form.get("website")) return localRedirect("/submit?sent=1");
   const embargoValue = form.get("embargoAt");
   if (embargoValue && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(embargoValue))
     return new Response("Invalid embargo time", { status: 400 });
@@ -34,5 +35,5 @@ export async function POST(request: Request) {
   if (!(await consumeLoginAttempt(`submission:${parsed.data.email.toLowerCase()}`)))
     return new Response("Please try again later", { status: 429 });
   await createSubmission(parsed.data);
-  return Response.redirect(new URL("/submit?sent=1", request.url), 303);
+  return localRedirect("/submit?sent=1");
 }

@@ -20,10 +20,13 @@ async function main() {
   try {
     const { reserveMonetaryBudget, aiBudgetDayKey } = await import("../src/modules/ai/gateway");
     assert.equal(aiBudgetDayKey(new Date("2026-01-01T21:00:00Z")), "2026-01-02");
-    const results = await Promise.allSettled(Array.from({ length: 12 }, () => reserveMonetaryBudget()));
+    const results = await Promise.allSettled(
+      Array.from({ length: 12 }, () => reserveMonetaryBudget()),
+    );
     assert.equal(results.filter((r) => r.status === "fulfilled").length, 3);
     for (const result of results)
-      if (result.status === "rejected") assert.match(String(result.reason), /AI_MONETARY_BUDGET_EXCEEDED/);
+      if (result.status === "rejected")
+        assert.match(String(result.reason), /AI_MONETARY_BUDGET_EXCEEDED/);
     const ledger = await db.collection("aiMonetaryBudgets").findOne({});
     assert.equal(ledger?.reservedCents, 300);
     process.env.AI_DAILY_BUDGET_USD_CENTS = "0";
@@ -35,6 +38,10 @@ async function main() {
   }
 }
 main().catch((error: unknown) => {
-  console.error("Isolated budget verification failed.", error instanceof Error ? error.name : "unknown", error && typeof error === "object" && "code" in error ? error.code : "");
+  console.error(
+    "Isolated budget verification failed.",
+    error instanceof Error ? error.name : "unknown",
+    error && typeof error === "object" && "code" in error ? error.code : "",
+  );
   process.exitCode = 1;
 });

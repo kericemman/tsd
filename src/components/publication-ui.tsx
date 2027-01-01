@@ -2,6 +2,7 @@ import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
 import type { StorySummary } from "@/modules/publication/repository";
+import { publicFeatures } from "@/modules/publication/features";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
 
@@ -25,6 +26,7 @@ export function PageFrame({ children }: { children: React.ReactNode }) {
 }
 
 export function SiteFooter() {
+  const features = publicFeatures();
   return (
     <footer className="site-footer">
       <div className="site-shell">
@@ -39,7 +41,7 @@ export function SiteFooter() {
             <Link href="/kenya">Kenya tech</Link>
             <Link href="/africa">Africa tech</Link>
             <Link href="/ai">Artificial intelligence</Link>
-            <Link href="/brief">TSD Brief</Link>
+            {features.brief && <Link href="/brief">TSD Brief</Link>}
           </nav>
           <nav aria-label={`About ${brand.name}`}>
             <h2>About us</h2>
@@ -54,7 +56,7 @@ export function SiteFooter() {
             <Link href="/privacy">Privacy</Link>
             <Link href="/terms">Terms</Link>
             <Link href="/sponsored-content-policy">Sponsored content policy</Link>
-            <Link href="/premium">Premium</Link>
+            {features.premium && <Link href="/premium">Premium</Link>}
           </nav>
         </div>
         <div className="footer-bottom">

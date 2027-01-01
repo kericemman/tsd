@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { localRedirect } from "@/lib/local-redirect";
 import { premiumCookieName } from "./auth";
 import { premiumUserForSession } from "./auth-store";
 
@@ -12,8 +12,8 @@ export async function premiumRequestUser(request: Request) {
   return premiumUserForSession(premiumSessionToken(request));
 }
 
-export function premiumRedirect(request: Request, path: string) {
-  const response = NextResponse.redirect(new URL(path, request.url), { status: 303 });
+export function premiumRedirect(_request: Request, path: string) {
+  const response = localRedirect(path);
   response.headers.set("Cache-Control", "no-store");
   return response;
 }

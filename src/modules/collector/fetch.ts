@@ -33,9 +33,7 @@ for (const [address, prefix] of [
 export function publicAddress(address: string): boolean {
   const family = isIP(address);
   if (!family) return false;
-  return family === 4
-    ? !blockedIPv4.check(address, "ipv4")
-    : !blockedIPv6.check(address, "ipv6");
+  return family === 4 ? !blockedIPv4.check(address, "ipv4") : !blockedIPv6.check(address, "ipv6");
 }
 
 async function validateFeedHost(value: string): Promise<void> {

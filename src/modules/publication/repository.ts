@@ -1,4 +1,4 @@
-import { listPublicStories, getPublicStory } from "@/modules/newsroom/store";
+import { listCorrectedStories, listPublicStories, getPublicStory } from "@/modules/newsroom/store";
 import { toPublishedArticle, type StoryRecord } from "@/modules/newsroom/story";
 import { brand, publicByline } from "@/modules/domain/brand";
 
@@ -85,6 +85,14 @@ export type DailyBrief = DailyBriefSummary & {
   }[];
 };
 
+export type PublicCorrection = {
+  id: string;
+  slug: string;
+  headline: string;
+  note: string;
+  correctedAt: string;
+};
+
 export type PublicAuthor = {
   id: string;
   slug: string;
@@ -100,6 +108,7 @@ export interface PublicationRepository {
     query?: string;
   }): Promise<StorySummary[]>;
   getArticle(slug: string): Promise<PublishedArticle | null>;
+  listCorrections(): Promise<PublicCorrection[]>;
   listBriefs(limit?: number): Promise<DailyBriefSummary[]>;
   getBrief(slug: string): Promise<DailyBrief | null>;
   listAuthors(): Promise<PublicAuthor[]>;
@@ -139,6 +148,21 @@ export const publicationRepository: PublicationRepository = {
     if (!story) return null;
     const article = toPublishedArticle(story);
     return { ...article, authorName: publicByline(article.authorName) };
+  },
+  async listCorrections() {
+    return (await listCorrectedStories()).flatMap((story) =>
+      story.correction
+        ? [
+            {
+              id: story.id,
+              slug: story.slug,
+              headline: story.headline,
+              note: story.correction.note,
+              correctedAt: story.correction.publishedAt,
+            },
+          ]
+        : [],
+    );
   },
   async listBriefs() {
     return [];

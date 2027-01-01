@@ -2156,6 +2156,10 @@ main {
   padding-top: clamp(2.2rem, 4vw, 4rem);
   padding-bottom: clamp(3rem, 5vw, 5rem);
 }
+/* No sidebar while its features are hidden. */
+.home-grid:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
 .home-honest-empty {
   min-height: 250px;
   background: #f6f5f2;

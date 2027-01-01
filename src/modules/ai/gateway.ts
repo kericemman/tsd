@@ -220,7 +220,9 @@ export async function reserveMonetaryBudget(task?: Task): Promise<void> {
   );
   await ledger.createIndex({ day: 1 }, { unique: true });
   const day = settings.paidAiExecutionEnabled
-    ? "owner-automation-total-v1"
+    ? settings.aiBudgetPeriod === "daily"
+      ? `owner-automation-${aiBudgetDayKey(new Date())}`
+      : "owner-automation-total-v1"
     : aiBudgetDayKey(new Date());
   try {
     await ledger.updateOne({ day }, { $setOnInsert: { day, reservedCents: 0 } }, { upsert: true });

@@ -145,12 +145,12 @@ export function AutomationSettingsForm({
               />
               <span>
                 <strong>Paid AI execution</strong>
-                <small>Allow bounded text requests within the daily budget.</small>
+                <small>Allow bounded text requests within the budget below.</small>
               </span>
             </label>
             <label className="automation-toggle">
               <span>
-                <strong>AI automation total budget (USD cents)</strong>
+                <strong>AI automation budget (USD cents)</strong>
                 <input
                   type="number"
                   min={0}
@@ -158,6 +158,20 @@ export function AutomationSettingsForm({
                   value={values.dailyAiBudgetCents}
                   onChange={(event) => set("dailyAiBudgetCents", Number(event.target.value))}
                 />
+              </span>
+            </label>
+            <label className="automation-toggle">
+              <span>
+                <strong>Budget resets</strong>
+                <select
+                  value={values.aiBudgetPeriod}
+                  onChange={(event) =>
+                    set("aiBudgetPeriod", event.target.value as FormValues["aiBudgetPeriod"])
+                  }
+                >
+                  <option value="total">Never: one total amount</option>
+                  <option value="daily">Every day at midnight, Nairobi time</option>
+                </select>
               </span>
             </label>
             <label className="automation-toggle">
@@ -284,7 +298,7 @@ export function AutomationSettingsForm({
               <input
                 type="number"
                 min="0"
-                max="10"
+                max="100"
                 value={values.minimumCandidatePriority}
                 onChange={(event) => set("minimumCandidatePriority", Number(event.target.value))}
               />
@@ -343,7 +357,7 @@ export function AutomationSettingsForm({
               <input
                 type="number"
                 min="0"
-                max="100"
+                max="10"
                 value={values.maxAutomaticallySelectedPerDay}
                 onChange={(event) =>
                   set("maxAutomaticallySelectedPerDay", Number(event.target.value))
@@ -380,10 +394,6 @@ export function AutomationSettingsForm({
               <span>
                 Unavailable in Phase 4.1. Editor evidence-stage sign-off remains required.
               </span>
-            </p>
-            <p>
-              <strong>Automatic paid AI execution</strong>
-              <span>Locked off. This setting cannot be enabled here.</span>
             </p>
             <p>
               <strong>Human review and exception escalation</strong>
