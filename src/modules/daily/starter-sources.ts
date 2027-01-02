@@ -49,6 +49,7 @@ export const starterSources: SourceInput[] = [
   feed("Engadget", "https://www.engadget.com/rss.xml", "https://www.engadget.com", "Global", [
     "products",
   ]),
+  feed("GitHub Blog", "https://github.blog/feed/", "https://github.blog", "Global", ["developers"]),
   feed(
     "Opportunities For Africans",
     "https://www.opportunitiesforafricans.com/feed/",

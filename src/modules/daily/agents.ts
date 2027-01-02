@@ -48,7 +48,7 @@ export const writtenStorySchema = z.object({
 export type WrittenStory = z.infer<typeof writtenStorySchema>;
 
 const string = { type: "string" };
-const writtenStoryJson = {
+export const writtenStoryJson = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -83,6 +83,15 @@ const writtenStoryJson = {
     emailSummary: string,
     coverIdea: string,
     videoId: { type: ["string", "null"] },
+    opportunity: {
+      type: ["object", "null"],
+      additionalProperties: false,
+      required: ["deadline", "openToAfricans"],
+      properties: {
+        deadline: { type: ["string", "null"] },
+        openToAfricans: { type: "boolean" },
+      },
+    },
   },
 };
 
@@ -222,7 +231,7 @@ export async function researchStory(
       },
       schema: writtenStorySchema,
       jsonSchema: writtenStoryJson,
-      maxOutputTokens: 6000,
+      maxOutputTokens: 4000,
       validate: (story) => {
         if (story.paragraphs.some((item) => item.sourceIds.some((id) => !known.has(id))))
           throw new Error("UNSUPPORTED_SOURCE");

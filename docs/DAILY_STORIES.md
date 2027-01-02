@@ -2,7 +2,7 @@
 
 The short route from trending news to a published story and a daily email. The owner uses one page, `/newsroom/daily`. The older, longer story process is still there for special reports.
 
-1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds ten: Kenyan, African and global news, and two sites with opportunities for Africans.
+1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds eleven: Kenyan, African and global news, and two sites with opportunities for Africans.
 2. **Pick.** At the chosen hour, headlines about the same event are grouped. Stories covered by several publications rank first, and Kenyan and African stories get a head start. That is judged by the places and companies named in the headline and summary, not by where the publisher is based.
 3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
 4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. It also writes the closing section "How well confirmed is this?", which readers and the owner both see. Code also flags figures that no source contains.

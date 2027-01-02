@@ -7,6 +7,8 @@ import {
   applyVerification,
   storyParts,
   unknownNumbers,
+  writtenStoryJson,
+  writtenStorySchema,
   type Verification,
   type WrittenStory,
 } from "./agents";
@@ -338,4 +340,19 @@ test("sections are recognised by the headline, and opportunities must be about t
   assert.ok(!matchesTopic(item("AfricaTech Prize for African Startups", listed), "startups"));
   assert.ok(!matchesTopic(item("Journalism Awards for reporters", listed), "opportunities"));
   assert.ok(!matchesTopic(item("20 Hot Tech Jobs Currently Open", listed), "opportunities"));
+});
+
+test("the format sent to the AI service names every field the writer must return", () => {
+  // The service refuses a strict format whose required and listed fields differ.
+  const check = (json: unknown) => {
+    if (!json || typeof json !== "object") return;
+    const { required, properties } = json as { required?: string[]; properties?: object };
+    if (properties) assert.deepEqual(Object.keys(properties).sort(), [...required!].sort());
+    Object.values(json).forEach(check);
+  };
+  check(writtenStoryJson);
+  assert.deepEqual(
+    Object.keys(writtenStoryJson.properties).sort(),
+    Object.keys(writtenStorySchema.shape).sort(),
+  );
 });

@@ -237,6 +237,9 @@ export async function addDailyItems(now: Date, items: DailyItem[]): Promise<Dail
   const { runs } = await collections();
   const at = now.toISOString();
   const { day } = nairobiClock(now);
+  // A new try replaces the failed one, so the page does not list the same story twice.
+  for (const { title } of items)
+    await runs.updateOne({ day }, { $pull: { items: { status: "failed", title } } });
   const run = await runs.findOneAndUpdate(
     { day },
     {
@@ -317,7 +320,10 @@ export async function recentlyCovered(now: Date): Promise<string[]> {
       .toArray(),
   ]);
   return [
-    ...runs.flatMap((run) => run.items.map((item) => item.title)),
+    // A story that failed was never written, so it may be tried again.
+    ...runs.flatMap((run) =>
+      run.items.filter((item) => item.status !== "failed").map((item) => item.title),
+    ),
     ...stories.map((story) => story.headline),
   ];
 }

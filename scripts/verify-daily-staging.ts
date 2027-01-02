@@ -34,7 +34,7 @@ async function main() {
     passwordHash: await hashPassword(process.env.TEST_PASSWORD ?? "a-long-test-password"),
     role: "super_admin",
   });
-  assert.equal(await addStarterSources(owner), 10);
+  assert.equal(await addStarterSources(owner), 11);
   assert.equal(await addStarterSources(owner), 0, "adding feeds twice changes nothing");
 
   const sources = await listSources();
@@ -86,6 +86,8 @@ async function main() {
     reserveCall: async () => undefined,
     createResponse: async (request: Record<string, unknown>) => {
       calls += 1;
+      // The gateway refuses longer answers, a check that this stand-in would otherwise skip.
+      assert.ok(Number(request.max_output_tokens) <= 4000);
       const evidence = JSON.parse(String(request.input)) as Evidence;
       const title = evidence.reports[0].title;
       const output = evidence.draft

@@ -50,6 +50,7 @@ export function matchesTopic(item: CandidateRecord, topic: StoryTopic): boolean 
   const place = storyPlace(item);
   if (topic === "kenya") return place?.name === "Kenya" && place.inHeadline;
   if (topic === "africa") return Boolean(place?.inHeadline && place.name !== "Kenya");
+  if (topic === "developers" && item.topics.includes("developers")) return true;
   // The headline says what a story is about. A word in passing in the summary does not.
   return words[topic]?.test(item.title) ?? false;
 }
