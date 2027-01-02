@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { editorialTextLimit } from "./editorial-voice";
 import { editorialInstructions, editorialProfileInput } from "./editorial-profile";
 
 test("editorial guidance preserves mandatory source and review standards", () => {
@@ -21,7 +22,7 @@ test("editorial profile rejects oversized guidance and invalid versions", () => 
   assert.equal(
     editorialProfileInput.safeParse({
       expectedVersion: 0,
-      guidance: "x".repeat(4001),
+      guidance: "x".repeat(editorialTextLimit + 1),
       examples: "",
     }).success,
     false,

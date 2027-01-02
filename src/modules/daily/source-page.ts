@@ -7,6 +7,8 @@ export type SourcePage = {
   text: string;
   picture?: { url: string; alt: string };
   videoIds: string[];
+  /** Where readers can apply, for opportunities. */
+  applyUrl?: string;
 };
 
 const named: Record<string, string> = {
@@ -76,11 +78,20 @@ export function readSourcePage(html: string, pageUrl: string, maxText = 6000): S
     const id = url && youtubeVideoId(url);
     if (id && !videoIds.includes(id)) videoIds.push(id);
   }
+  let applyUrl: string | undefined;
+  const site = (url: string) => new URL(url).hostname.replace(/^www\./, "");
+  for (const match of main.matchAll(/(<a\b[^>]*>)([\s\S]*?)<\/a\s*>/gi)) {
+    const label = decodeEntities(match[2].replace(/<[^>]*>/g, " "));
+    const url = httpsUrl(attribute(match[1], "href"), pageUrl);
+    if (applyUrl || !url || site(url) === site(pageUrl)) continue;
+    if (/\b(apply|application|register|nominate)\b/i.test(label)) applyUrl = url;
+  }
   const picture = meta.get("og:image") && httpsUrl(meta.get("og:image")!, pageUrl);
   return {
     text: paragraphs.join("\n").slice(0, maxText),
     picture: picture ? { url: picture, alt: meta.get("og:image:alt") ?? "" } : undefined,
     videoIds: videoIds.slice(0, 3),
+    applyUrl,
   };
 }
 

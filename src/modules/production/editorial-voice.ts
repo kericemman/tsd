@@ -1,3 +1,6 @@
+/** Most characters in each box on the Writing style page. */
+export const editorialTextLimit = 16_000;
+
 export const tsdEditorialVoice = {
   version: "tsd-editorial-voice-v1",
   instructions: [

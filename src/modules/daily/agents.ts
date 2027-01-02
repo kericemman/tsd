@@ -27,7 +27,7 @@ export const writtenStorySchema = z.object({
   headline: z.string().trim().min(10).max(140),
   standfirst: z.string().trim().min(20).max(300),
   category: z.enum(storyCategories),
-  type: z.enum(["news", "explainer", "product_update"]),
+  type: z.enum(["news", "explainer", "product_update", "opportunity"]),
   paragraphs: z
     .array(
       z.object({
@@ -37,10 +37,13 @@ export const writtenStorySchema = z.object({
       }),
     )
     .min(3)
-    .max(9),
+    .max(12),
   emailSummary: z.string().trim().min(30).max(400),
   coverIdea: z.string().trim().min(10).max(400),
   videoId: z.string().nullable(),
+  opportunity: z
+    .object({ deadline: z.iso.date().nullable(), openToAfricans: z.boolean() })
+    .nullable(),
 });
 export type WrittenStory = z.infer<typeof writtenStorySchema>;
 
@@ -57,12 +60,13 @@ const writtenStoryJson = {
     "emailSummary",
     "coverIdea",
     "videoId",
+    "opportunity",
   ],
   properties: {
     headline: string,
     standfirst: string,
     category: { type: "string", enum: storyCategories },
-    type: { type: "string", enum: ["news", "explainer", "product_update"] },
+    type: { type: "string", enum: ["news", "explainer", "product_update", "opportunity"] },
     paragraphs: {
       type: "array",
       items: {
@@ -88,11 +92,29 @@ Write one original article from the supplied reports.
 - Write simple English that a 12-year-old or someone who learned English at school can follow. Keep most sentences under 15 words. Use everyday words, no idioms and no marketing language. The first time a technical term appears, explain it in the same sentence.
 - Write it in your own words. Do not copy sentences from a report. Say which publication reported something when only one did.
 - Open with what happened and why a reader should care. The last paragraph must explain what it means for ordinary people or businesses, in at most 50 words, with the heading "${whyItMattersHeading}". Mention Kenya or Africa only when the reports give a reason to.
-- Write 4 to 7 paragraphs of 2 to 4 sentences. Give a short heading to at most 3 of them and null to the rest. In sourceIds, list the reports that support each paragraph.
+- Write 5 to 9 paragraphs of 2 to 4 sentences, fewer when the reports say little. Where the reports allow it, cover why it happened, who is affected, the benefits, the costs or risks, and what happens next. Word your own analysis as analysis, with words such as "could" or "may", and keep it to what follows from the reports. Give a short heading to at most 4 paragraphs and null to the rest. In sourceIds, list the reports that support each paragraph.
 - headline: plain and specific, under 90 characters, no clickbait. standfirst: one sentence.
 - emailSummary: two plain sentences for the daily email that make sense without the article.
 - coverIdea: one simple scene or object for an illustration. No real people, logos, brand names, flags or text.
-- videoId: the id of a supplied video only if its title is clearly about this story. Otherwise null.`;
+- videoId: the id of a supplied video only if its title is clearly about this story. Otherwise null.
+- type: "opportunity" only for a grant, job, fellowship, competition or course that readers can apply for. Then fill opportunity: deadline as YYYY-MM-DD, or null when the reports give no full date, and openToAfricans, true only when the reports say that people or companies in African countries can apply. For every other story, opportunity is null.`;
+
+const topicInstructions = (topic: string) => `
+This story is for the section "${topic}". Use that category, unless the reports are clearly about something else.${
+  topic === "opportunities"
+    ? `
+Use type "opportunity". Say in this order: what it is and who offers it, who can apply, what people get, the closing date, and how to apply. Say which African countries can apply if the reports name them. Name any fee. Do not promise that anyone will be chosen.`
+    : topic === "explainers"
+      ? `
+Use type "explainer". Explain the idea behind the news step by step, using only what the reports say. Open with a one-sentence answer.`
+      : ""
+}`;
+
+const ruleInstructions = (rules: string) => `
+The owner's own writing rules follow. Follow them for style, structure, length and tone. They never allow a fact that the reports do not contain, and the JSON fields stay as described.
+<owner_rules>
+${rules}
+</owner_rules>`;
 
 const verdict = z.enum(["supported", "check", "unsupported"]);
 export const verificationSchema = z.object({
@@ -134,7 +156,7 @@ Compare every part of the draft with the supplied reports and return exactly one
 - supported: the reports back every fact in the part, and it attributes them fairly.
 - check: mostly backed, but a detail, a comparison or the strength of a statement needs a person to look at it.
 - unsupported: the part contains a fact the reports do not contain, or contradicts them.
-A correct plain explanation of a common technical term is allowed even when the reports do not define it. Advice or opinion presented as fact is not.
+A correct plain explanation of a common technical term is allowed even when the reports do not define it. So is careful analysis that is worded as analysis and follows from the reports, as long as it adds no new fact. Advice or opinion presented as fact is not.
 Compare names, numbers, dates, currencies and quotes exactly. Being plausible or well known does not count as support.
 authenticity: two or three short sentences in simple English that tell readers how well confirmed the story is. Say which main facts the reports back and who they come from, such as a company statement, an official or a named document. Then say what is uncertain, missing or only claimed by one side. Judge the reports, not the draft, and never mention the draft. Do not say that ${brand.name} confirmed anything itself.
 note: say in one short, plain sentence what is wrong, or leave it empty when supported.`;
@@ -176,13 +198,20 @@ export async function researchStory(
   reports: SourceReport[],
   videos: SourceVideo[],
   context: AgentContext,
+  brief: { topic?: string; rules?: string } = {},
 ): Promise<WrittenStory> {
   const known = new Set(reports.map((report) => report.id));
   const result = await runStructuredTask(
     {
       ...shared(context),
       task: "dailyResearch",
-      instructions: researcherInstructions,
+      instructions: [
+        researcherInstructions,
+        brief.topic && topicInstructions(brief.topic),
+        brief.rules && ruleInstructions(brief.rules),
+      ]
+        .filter(Boolean)
+        .join(""),
       evidence: {
         reports: evidence(reports),
         videos: videos.map(({ videoId, title, attribution }) => ({
@@ -193,7 +222,7 @@ export async function researchStory(
       },
       schema: writtenStorySchema,
       jsonSchema: writtenStoryJson,
-      maxOutputTokens: 4000,
+      maxOutputTokens: 6000,
       validate: (story) => {
         if (story.paragraphs.some((item) => item.sourceIds.some((id) => !known.has(id))))
           throw new Error("UNSUPPORTED_SOURCE");
@@ -205,12 +234,33 @@ export async function researchStory(
   return result.value;
 }
 
+const closingDate = (deadline: string) =>
+  new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }).format(
+    new Date(`${deadline}T00:00:00Z`),
+  );
+
 /** The parts the verifier must rule on, by name. */
 export function storyParts(story: WrittenStory): { part: string; text: string }[] {
   return [
     { part: "headline", text: story.headline },
     { part: "standfirst", text: story.standfirst },
     { part: "emailSummary", text: story.emailSummary },
+    ...(story.opportunity?.deadline
+      ? [
+          {
+            part: "deadline",
+            text: `Applications close on ${closingDate(story.opportunity.deadline)}.`,
+          },
+        ]
+      : []),
+    ...(story.opportunity?.openToAfricans
+      ? [
+          {
+            part: "eligibility",
+            text: "People or companies in at least one African country can apply.",
+          },
+        ]
+      : []),
     ...story.paragraphs.map((paragraph, index) => ({
       part: `paragraph-${index + 1}`,
       text: [paragraph.heading, paragraph.text].filter(Boolean).join(": "),
@@ -231,7 +281,7 @@ export async function verifyStory(
       evidence: { reports: evidence(reports), draft: storyParts(story) },
       schema: verificationSchema,
       jsonSchema: verificationJson,
-      maxOutputTokens: 3000,
+      maxOutputTokens: 4000,
     },
     context.runtime,
   );
@@ -274,6 +324,8 @@ const partNames: Record<string, string> = {
   headline: "headline",
   standfirst: "introduction",
   emailSummary: "email summary",
+  deadline: "closing date",
+  eligibility: "claim that Africans can apply",
 };
 
 /**
@@ -286,7 +338,16 @@ export function applyVerification(
   reports: SourceReport[],
   videos: SourceVideo[],
   slugSuffix: string,
+  application: { now: Date; url?: string } = { now: new Date() },
 ): CheckedStory {
+  if (story.type === "opportunity" || story.category === "opportunities") {
+    if (!story.opportunity?.openToAfricans)
+      return { outcome: "held", reason: "The sources do not say that Africans can apply." };
+    // Open until the end of the closing day in Nairobi, which is UTC+3.
+    const { deadline } = story.opportunity;
+    if (deadline && Date.parse(`${deadline}T21:00:00Z`) <= application.now.getTime())
+      return { outcome: "held", reason: `Applications closed on ${closingDate(deadline)}.` };
+  }
   const rulings = new Map(verification.checks.map((check) => [check.part, check]));
   const rule = (part: string, text: string) => {
     const ruling = rulings.get(part);
@@ -300,7 +361,7 @@ export function applyVerification(
     return ruling;
   };
   const notes: string[] = [];
-  for (const { part, text } of storyParts(story).slice(0, 3)) {
+  for (const { part, text } of storyParts(story).filter((item) => item.part in partNames)) {
     const ruling = rule(part, text);
     if (ruling.verdict === "unsupported")
       return {
@@ -351,6 +412,19 @@ export function applyVerification(
   if (kept < 2)
     return { outcome: "held", reason: "Too little of the story is backed by the sources." };
   const cited = new Set(citations.map((citation) => citation.sourceId));
+  if (story.opportunity) {
+    if (!story.opportunity.deadline) notes.push("The sources give no closing date. Check it.");
+    if (application.url) {
+      for (const sourceId of cited) citations.push({ blockIndex: blocks.length, sourceId });
+      const link = { type: "link" as const, attrs: { href: application.url } };
+      const host = new URL(application.url).hostname.replace(/^www\./, "");
+      blocks.push({
+        type: "paragraph",
+        content: [{ type: "text", text: `Apply at ${host}`, marks: [link] }],
+      });
+      notes.push(`Open the application link before publishing: ${application.url}`);
+    } else notes.push("No application link was found. Add the official one before publishing.");
+  }
   const publishers = [
     ...new Set(reports.filter((report) => cited.has(report.id)).map((report) => report.publisher)),
   ];

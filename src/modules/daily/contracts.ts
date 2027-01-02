@@ -29,6 +29,8 @@ export type SourcePicture = { url: string; alt: string; publisher: string; pageU
 export type DailyItem = {
   id: string;
   title: string;
+  /** The section the owner asked for, when the story was found for one. */
+  topic?: string;
   candidateIds: string[];
   sourceNames: string[];
   /** Why this story was picked, in words the owner can read. */

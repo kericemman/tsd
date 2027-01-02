@@ -2,7 +2,7 @@
 
 The short route from trending news to a published story and a daily email. The owner uses one page, `/newsroom/daily`. The older, longer story process is still there for special reports.
 
-1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds eight Kenyan, African and global ones.
+1. **Collect.** The worker reads the active news feeds. "Add the starter feeds" adds ten: Kenyan, African and global news, and two sites with opportunities for Africans.
 2. **Pick.** At the chosen hour, headlines about the same event are grouped. Stories covered by several publications rank first, and Kenyan and African stories get a head start. That is judged by the places and companies named in the headline and summary, not by where the publisher is based.
 3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
 4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. It also writes the closing section "How well confirmed is this?", which readers and the owner both see. Code also flags figures that no source contains.
@@ -32,6 +32,16 @@ Readers choose topics, places and newsletters when they sign up. The lists and t
 ## WhatsApp later
 
 `buildDigest` in `src/modules/daily/newsletter.ts` returns the day's stories without any email formatting. A WhatChimp sender can use the same digest and its own delivery records.
+
+## Writing rules
+
+The owner's rules and examples on the Writing style page (`/newsroom/editorial-voice`) go to the researcher agent with every story. They decide style and structure. They cannot allow facts that the sources do not contain.
+
+## Stories for chosen sections
+
+`npm run daily:topics -- ai fintech opportunities` prepares one story for each section named and adds them to today's page. `npm run daily:topics -- --list` shows what would be picked, without AI. Sections are recognised by words in the headline (`src/modules/daily/topics.ts`).
+
+Opportunities come from two sites that list openings for Africans. A story is held when the sources do not say that Africans can apply, or when the closing date has passed. The owner is reminded to open the application link.
 
 ## Trying it once
 

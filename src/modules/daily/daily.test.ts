@@ -3,11 +3,19 @@ import test from "node:test";
 import { checkStoryQuality } from "@/modules/newsroom/quality";
 import { newDraft } from "@/modules/newsroom/story";
 import type { MediaAsset } from "@/modules/media/contracts";
-import { applyVerification, storyParts, unknownNumbers, type WrittenStory } from "./agents";
+import {
+  applyVerification,
+  storyParts,
+  unknownNumbers,
+  type Verification,
+  type WrittenStory,
+} from "./agents";
 import { dailyRunDue, nairobiClock } from "./contracts";
 import { renderDailyEmail } from "./newsletter";
 import { withSourcePicture } from "./story-picture";
 import { readSourcePage } from "./source-page";
+import { matchesTopic } from "./topics";
+import type { CandidateRecord } from "@/modules/collector/store";
 import { rankTrending, sameStory, storyPlace, type TrendInput } from "./trending";
 
 const now = new Date("2027-01-01T06:00:00Z");
@@ -124,12 +132,14 @@ test("a source page gives its article text, lead picture and YouTube videos only
     <article><p>Safaricom&#8217;s new mast serves <b>1,200</b> homes &amp; two schools in Turkana.</p>
     <script>var a = "<p>script text that must never appear in the article</p>"</script>
     <iframe src="https://www.youtube.com/embed/abcdefghijk?rel=0"></iframe>
+    <a href="/apply">Apply tips</a><a href="https://official.example.net/form">Click here to apply</a>
     <iframe src="https://ads.example.com/embed/abcdefghijk"></iframe></article></body></html>`,
     "https://news.example.org/story",
   );
   assert.equal(page.text, "Safaricom’s new mast serves 1,200 homes & two schools in Turkana.");
   assert.deepEqual(page.picture, { url: "https://news.example.org/lead.jpg", alt: "A mast" });
   assert.deepEqual(page.videoIds, ["abcdefghijk"]);
+  assert.equal(page.applyUrl, "https://official.example.net/form");
 });
 
 const sourceId = "11111111-1111-4111-8111-111111111111";
@@ -169,6 +179,7 @@ const written: WrittenStory = {
   emailSummary: "Safaricom is testing satellite internet in Turkana. It will reach 1,200 homes.",
   coverIdea: "A small satellite dish on a village roof",
   videoId: "abcdefghijk",
+  opportunity: null,
 };
 const allSupported = {
   authenticity: "The company announced the pilot. The price comes from one report only.",
@@ -282,4 +293,49 @@ test("the daily email escapes story text and always offers a way out", () => {
   assert.ok(email.html.includes("https://x.org/email/unsubscribe?token=t"));
   assert.ok(email.text.includes("Unsubscribe: https://x.org/email/unsubscribe?token=t"));
   assert.match(email.html, /Friday/);
+});
+
+test("an opportunity needs an open deadline, African applicants and an application link", () => {
+  const grant: WrittenStory = {
+    ...written,
+    category: "opportunities",
+    type: "opportunity",
+    opportunity: { deadline: "2027-01-24", openToAfricans: true },
+  };
+  const sources = [{ ...reports[0], text: `${reports[0].text} Deadline: January 24, 2027.` }];
+  const checks = storyParts(grant).map(({ part }) => ({
+    part,
+    verdict: "supported" as const,
+    note: "",
+  }));
+  const check = (story: WrittenStory, url?: string, given: Verification["checks"] = checks) =>
+    applyVerification(story, { ...allSupported, checks: given }, sources, [], "a", { now, url });
+  const open = check(grant, "https://apply.example.org/form");
+  assert.ok(open.outcome === "ready");
+  assert.ok(JSON.stringify(open.input.document).includes("Apply at apply.example.org"));
+  assert.equal(checkStoryQuality(newDraft(open.input)).filter((issue) => issue.blocking).length, 0);
+  assert.ok(!open.notes.join().includes("not in the sources"));
+  const closed = { ...grant, opportunity: { deadline: "2026-12-31", openToAfricans: true } };
+  assert.equal(check(closed).outcome, "held");
+  const others = { ...grant, opportunity: { deadline: null, openToAfricans: false } };
+  assert.equal(check(others).outcome, "held");
+  const unproven = checks.map((item) =>
+    item.part === "eligibility" ? { ...item, verdict: "unsupported" as const } : item,
+  );
+  assert.equal(check(grant, undefined, unproven).outcome, "held");
+});
+
+test("sections are recognised by the headline, and opportunities must be about technology", () => {
+  const item = (title: string, topics: string[] = ["kenya"]) =>
+    ({ ...lead(title, "A"), topics }) as CandidateRecord;
+  assert.ok(matchesTopic(item("M-Pesa payments get cheaper"), "fintech"));
+  assert.ok(matchesTopic(item("Hackers breach a hospital group"), "cybersecurity"));
+  assert.ok(matchesTopic(item("OpenAI shows a new model"), "ai"));
+  assert.ok(!matchesTopic(item("Farmers said rain is late"), "ai"));
+  assert.ok(matchesTopic(item("Ugandan startup opens new office"), "africa"));
+  const listed = ["opportunities"];
+  assert.ok(matchesTopic(item("AfricaTech Prize for African Startups", listed), "opportunities"));
+  assert.ok(!matchesTopic(item("AfricaTech Prize for African Startups", listed), "startups"));
+  assert.ok(!matchesTopic(item("Journalism Awards for reporters", listed), "opportunities"));
+  assert.ok(!matchesTopic(item("20 Hot Tech Jobs Currently Open", listed), "opportunities"));
 });

@@ -34,7 +34,7 @@ async function main() {
     passwordHash: await hashPassword(process.env.TEST_PASSWORD ?? "a-long-test-password"),
     role: "super_admin",
   });
-  assert.equal(await addStarterSources(owner), 8);
+  assert.equal(await addStarterSources(owner), 10);
   assert.equal(await addStarterSources(owner), 0, "adding feeds twice changes nothing");
 
   const sources = await listSources();
@@ -121,6 +121,7 @@ async function main() {
             emailSummary: `${title}. It could bring a steady connection to places that have none.`,
             coverIdea: "A small satellite dish on a village roof at sunrise",
             videoId: /Safaricom|Turkana/.test(title) ? "abcdefghijk" : null,
+            opportunity: null,
           };
       return {
         id: `r${calls}`,
@@ -267,6 +268,30 @@ async function main() {
   assert.deepEqual([...sentTo].sort(), ["a@example.com", "b@example.com", "c@example.com"]);
   const [done] = await store.listDailyRuns(1);
   assert.equal(done.email?.status, "sent");
+
+  const { prepareTopicStory } = await import("../src/modules/daily/pipeline");
+  const beforeTopic = (await store.getDailyRun(run.id))!;
+  const added = await prepareTopicStory("cybersecurity", { now, tools });
+  assert.equal(added.length, 0, "nothing is written when no headline fits");
+  await storeFeedEntries(
+    sources.find((item) => item.name === "TechMoran")!,
+    [
+      {
+        externalId: "t1",
+        title: "Hackers breach a cloud backup company",
+        canonicalUrl: "https://news.example.org/hack",
+        summary: "A breach.",
+        publishedAt: now.toISOString(),
+        contentHash: "t1",
+      },
+    ],
+    { status: 200 },
+  );
+  const [topicItem] = await prepareTopicStory("cybersecurity", { now, tools });
+  assert.equal(topicItem.status, "ready");
+  const afterTopic = (await store.getDailyRun(run.id))!;
+  assert.equal(afterTopic.items.length, beforeTopic.items.length + 1);
+  assert.equal(afterTopic.status, "ready");
 
   const tomorrow = new Date(now.getTime() + 24 * 3_600_000);
   for (const [index, title] of [

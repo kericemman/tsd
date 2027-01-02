@@ -49,6 +49,20 @@ export const starterSources: SourceInput[] = [
   feed("Engadget", "https://www.engadget.com/rss.xml", "https://www.engadget.com", "Global", [
     "products",
   ]),
+  feed(
+    "Opportunities For Africans",
+    "https://www.opportunitiesforafricans.com/feed/",
+    "https://www.opportunitiesforafricans.com",
+    "Africa",
+    ["opportunities"],
+  ),
+  feed(
+    "Opportunity Desk",
+    "https://opportunitydesk.org/feed/",
+    "https://opportunitydesk.org",
+    "Africa",
+    ["opportunities"],
+  ),
 ];
 
 /** Adds and switches on the feeds that are missing. Feeds the owner paused stay paused. */

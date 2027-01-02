@@ -3,12 +3,12 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { connectMongoDB } from "@/lib/mongodb";
 import type { StaffActor } from "@/modules/newsroom/policy";
-import { tsdEditorialVoice } from "./editorial-voice";
+import { editorialTextLimit, tsdEditorialVoice } from "./editorial-voice";
 
 export const editorialProfileInput = z.object({
   expectedVersion: z.number().int().nonnegative(),
-  guidance: z.string().trim().max(4000),
-  examples: z.string().trim().max(4000),
+  guidance: z.string().trim().max(editorialTextLimit),
+  examples: z.string().trim().max(editorialTextLimit),
 });
 type Profile = {
   version: number;

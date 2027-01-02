@@ -7,11 +7,13 @@ import type { CandidateRecord } from "@/modules/collector/store";
 import { emailProvider } from "@/modules/email/provider";
 import { insertProductionDraft } from "@/modules/newsroom/store";
 import { newDraft, storyRecordSchema } from "@/modules/newsroom/story";
+import { getEditorialProfile } from "@/modules/production/editorial-profile";
 import { applyVerification, researchStory, verifyStory, type SourceReport } from "./agents";
 import type { DailyItem, DailyRun } from "./contracts";
 import { createCover, pictureStorageReady } from "./pictures";
 import { fetchSourcePage, fetchVideo, type SourcePage, type SourceVideo } from "./source-page";
 import {
+  addDailyItems,
   addDailySpend,
   assertDailyEnabled,
   claimDailyRun,
@@ -25,14 +27,15 @@ import {
   setDailyItems,
   updateDailyItem,
 } from "./store";
-import { rankTrending } from "./trending";
+import { newsOnly, rankTopic, type StoryTopic } from "./topics";
+import { rankTrending, type TrendingStory } from "./trending";
 
 /** Recorded as the author of automated changes in the audit log. */
 export const dailyActorId = "system:daily";
 
 /** Upper bound for one researcher or verifier request at GPT-6 Luna prices. */
-const textCents = 2;
-/** Set aside for one medium cover. The real token cost is added afterwards if it is higher. */
+const textCents = 1;
+/** Set aside for one medium cover, then corrected to the real token cost. */
 const coverCents = 10;
 const imageOutputCentsPerMillion = 3000;
 /** Extra stories to fall back on when the verifier holds one back. */
@@ -71,6 +74,7 @@ async function gather(candidates: CandidateRecord[], tools: DailyTools) {
   const reports: SourceReport[] = [];
   const videoIds: string[] = [];
   let picture: DailyItem["sourcePicture"];
+  let applyUrl: string | undefined;
   for (const candidate of candidates.slice(0, 3)) {
     const page = await tools.page(candidate.canonicalUrl).catch(() => null);
     const text =
@@ -81,6 +85,7 @@ async function gather(candidates: CandidateRecord[], tools: DailyTools) {
         publisher: candidate.sourceName,
         pageUrl: candidate.canonicalUrl,
       };
+    applyUrl ??= page?.applyUrl;
     videoIds.push(...(page?.videoIds ?? []));
     if (text.trim())
       reports.push({
@@ -97,7 +102,7 @@ async function gather(candidates: CandidateRecord[], tools: DailyTools) {
   const videos = (
     await Promise.all([...new Set(videoIds)].slice(0, 3).map((id) => tools.video(id)))
   ).filter((video): video is SourceVideo => Boolean(video));
-  return { reports, videos, picture };
+  return { reports, videos, picture, applyUrl };
 }
 
 async function writeStory(
@@ -107,7 +112,7 @@ async function writeStory(
   covers: boolean,
   tools: DailyTools,
 ): Promise<boolean> {
-  const { reports, videos, picture } = await gather(candidates, tools);
+  const { reports, videos, picture, applyUrl } = await gather(candidates, tools);
   // A headline alone is not enough to write from without inventing the rest.
   if (reports.reduce((total, report) => total + report.text.length, 0) < 300) {
     await updateDailyItem(run.id, item.id, {
@@ -123,9 +128,19 @@ async function writeStory(
     reserveBudget: reserveText,
     runtime: tools.runtime,
   };
-  const written = await researchStory(reports, videos, context);
+  const { guidance, examples } = await getEditorialProfile();
+  const rules = [
+    guidance,
+    examples && `Examples of the style, never a source of facts or sentences to copy:\n${examples}`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const written = await researchStory(reports, videos, context, { topic: item.topic, rules });
   const verification = await verifyStory(written, reports, context);
-  const checked = applyVerification(written, verification, reports, videos, item.id.slice(0, 6));
+  const checked = applyVerification(written, verification, reports, videos, item.id.slice(0, 6), {
+    now: new Date(),
+    url: applyUrl,
+  });
   if (checked.outcome === "held") {
     await updateDailyItem(run.id, item.id, { status: "held", error: checked.reason });
     return false;
@@ -142,9 +157,10 @@ async function writeStory(
         authorize: assertDailyEnabled,
         reserveBudget: () => reserveDailyBudget(coverCents),
         recordUsage: async (tokens) => {
+          // One more cent covers the prompt. Without a token count the full amount stays set aside.
           if (tokens)
             await addDailySpend(
-              Math.ceil((tokens * imageOutputCentsPerMillion) / 1_000_000) - coverCents,
+              Math.ceil((tokens * imageOutputCentsPerMillion) / 1_000_000) + 1 - coverCents,
             );
         },
       });
@@ -177,6 +193,56 @@ async function writeStory(
     sourcePicture: picture,
   });
   return true;
+}
+
+const toItem = (story: TrendingStory<CandidateRecord>, topic?: StoryTopic): DailyItem => ({
+  id: randomUUID(),
+  title: story.lead.title,
+  ...(topic && { topic }),
+  candidateIds: story.candidates.map((candidate) => candidate.id),
+  sourceNames: story.candidates.map((candidate) => candidate.sourceName),
+  reason: story.reason,
+  status: "waiting",
+  notes: [],
+  removedParagraphs: 0,
+});
+
+/**
+ * Prepares one more story for a section and adds it to today's page. When the verifier holds one
+ * back, the next best is tried, up to `tries`. Returns what happened to each.
+ */
+export async function prepareTopicStory(
+  topic: StoryTopic,
+  options: { now?: Date; tries?: number; tools?: DailyTools } = {},
+): Promise<DailyItem[]> {
+  const { now = new Date(), tries = 2, tools = liveTools } = options;
+  await assertDailyEnabled();
+  const settings = await getDailySettings();
+  const candidates = await recentCandidates(now, 72);
+  const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
+  const ranked = rankTopic(candidates, topic, {
+    now,
+    limit: tries,
+    covered: await recentlyCovered(now),
+  });
+  const results: DailyItem[] = [];
+  for (const story of ranked) {
+    const item = toItem(story, topic);
+    const run = await addDailyItems(now, [{ ...item, status: "writing" }]);
+    const sources = item.candidateIds.flatMap((id) => byId.get(id) ?? []);
+    let ready = false;
+    try {
+      ready = await writeStory(run, item, sources, settings.covers, tools);
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "UNKNOWN";
+      await updateDailyItem(run.id, item.id, { status: "failed", error: code.slice(0, 200) });
+      if (blocking.has(code)) throw error;
+    }
+    const saved = (await getDailyRun(run.id))?.items.find((entry) => entry.id === item.id);
+    if (saved) results.push(saved);
+    if (ready) break;
+  }
+  return results;
 }
 
 async function notifyOwner(run: DailyRun, ready: number): Promise<void> {
@@ -212,20 +278,21 @@ export async function runDailyStories(
     const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]));
     let items = run.items;
     if (!items.length) {
-      items = rankTrending(candidates, {
+      const covered = await recentlyCovered(now);
+      items = rankTrending(newsOnly(candidates), {
         now,
         limit: settings.storiesPerDay + reserveStories,
-        covered: await recentlyCovered(now),
-      }).map((story) => ({
-        id: randomUUID(),
-        title: story.lead.title,
-        candidateIds: story.candidates.map((candidate) => candidate.id),
-        sourceNames: story.candidates.map((candidate) => candidate.sourceName),
-        reason: story.reason,
-        status: "waiting" as const,
-        notes: [],
-        removedParagraphs: 0,
-      }));
+        covered,
+      }).map((story) => toItem(story));
+      // One opening that Africans can apply for, each day there is a new one.
+      if (settings.storiesPerDay > 1)
+        items.splice(
+          1,
+          0,
+          ...rankTopic(candidates, "opportunities", { now, limit: 1, covered }).map((story) =>
+            toItem(story, "opportunities"),
+          ),
+        );
       if (!items.length) {
         await retry("NO_NEW_STORIES");
         return "done";

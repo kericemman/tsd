@@ -74,7 +74,7 @@ const places = [
 ];
 
 /** Feeds often end a summary with the site's own name, which says nothing about the story. */
-const ownSummary = (summary: string) =>
+export const ownSummary = (summary: string) =>
   summary.replace(/(The post .{0,300})?appeared first on.*$/is, "");
 
 /**

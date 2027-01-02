@@ -114,9 +114,8 @@ export async function reserveDailyBudget(cents: number): Promise<void> {
   if (!result.matchedCount) throw new Error("DAILY_BUDGET_USED");
 }
 
-/** Adds cost beyond what was set aside, so later requests see the true total. */
+/** Corrects what was set aside to the real cost, up or down, so the total stays true. */
 export async function addDailySpend(cents: number): Promise<void> {
-  if (cents <= 0) return;
   const { budgets } = await collections();
   await budgets.updateOne(
     { day: nairobiClock(new Date()).day },
@@ -230,6 +229,25 @@ export async function requestDailyRun(actor: StaffActor, now = new Date()): Prom
 export async function setDailyItems(runId: string, items: DailyItem[]): Promise<void> {
   const { runs } = await collections();
   await runs.updateOne({ id: runId }, { $set: { items, updatedAt: new Date().toISOString() } });
+}
+
+/** Adds stories to today's page without touching the ones already there. */
+export async function addDailyItems(now: Date, items: DailyItem[]): Promise<DailyRun> {
+  await ensureIndexes();
+  const { runs } = await collections();
+  const at = now.toISOString();
+  const { day } = nairobiClock(now);
+  const run = await runs.findOneAndUpdate(
+    { day },
+    {
+      $push: { items: { $each: items } },
+      $set: { updatedAt: at },
+      $setOnInsert: { id: randomUUID(), day, status: "ready", attempts: 1, createdAt: at },
+    },
+    { upsert: true, returnDocument: "after" },
+  );
+  if (!run) throw new Error("DAILY_RUN_UNAVAILABLE");
+  return run;
 }
 
 export async function updateDailyItem(

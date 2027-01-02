@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { editorialTextLimit } from "@/modules/production/editorial-voice";
 
 type Profile = { version: number; guidance: string; examples: string };
 export function EditorialVoiceForm({ initial }: { initial: Profile }) {
@@ -39,8 +40,8 @@ export function EditorialVoiceForm({ initial }: { initial: Profile }) {
       <label className="automation-field">
         <span>Your writing rules</span>
         <textarea
-          rows={6}
-          maxLength={4000}
+          rows={16}
+          maxLength={editorialTextLimit}
           value={guidance}
           onChange={(e) => setGuidance(e.target.value)}
           placeholder="For example, explain technical terms on first use."
@@ -49,8 +50,8 @@ export function EditorialVoiceForm({ initial }: { initial: Profile }) {
       <label className="automation-field">
         <span>Examples you like</span>
         <textarea
-          rows={6}
-          maxLength={4000}
+          rows={16}
+          maxLength={editorialTextLimit}
           value={examples}
           onChange={(e) => setExamples(e.target.value)}
           placeholder="Add short examples you have permission to use."
