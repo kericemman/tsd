@@ -5,11 +5,11 @@ export type TrendInput = Pick<
   CandidateRecord,
   | "id"
   | "title"
+  | "summary"
   | "canonicalUrl"
   | "sourceId"
   | "sourceName"
   | "sourceAuthority"
-  | "region"
   | "detectedAt"
   | "publishedAt"
 >;
@@ -51,8 +51,44 @@ export function sameStory(left: string, right: string): boolean {
 
 const when = (item: TrendInput) => Date.parse(item.publishedAt ?? item.detectedAt);
 
-function regionPoints(region: string): number {
-  return region === "Kenya" ? 25 : region === "East Africa" ? 20 : region === "Africa" ? 15 : 0;
+// Case matters, so that everyday words are not mistaken for names.
+const places = [
+  {
+    name: "Kenya",
+    points: 25,
+    words:
+      /\b(Kenyans?|Kenya|KENYA|Nairobi|Mombasa|Kisumu|Nakuru|Eldoret|Turkana|Konza|Safaricom|M-?P[Ee][Ss][Aa]|KRA|KPLC|KCB|KSh|Ksh|KES)(?=\b|\d)/,
+  },
+  {
+    name: "East Africa",
+    points: 20,
+    words:
+      /\b(East Africa|Uganda|Kampala|Tanzania|Dar es Salaam|Rwanda|Kigali|Ethiopia|Addis Ababa|Burundi|Somalia|South Sudan|Djibouti|Eritrea)n?s?\b/,
+  },
+  {
+    name: "Africa",
+    points: 15,
+    words:
+      /\b(Africans?(?![ -]American)|Africa|Nigerians?|Nigeria|Lagos|Abuja|Ghana|Ghanaian|Accra|Egypt|Egyptian|Cairo|Morocco|Moroccan|Tunisian?|Algerian?|Libyan?|Senegal|Senegalese|Dakar|Ivory Coast|Côte d.Ivoire|Cameroon|Cameroonian|Congo|Congolese|DRC|Zambian?|Zimbabwe|Zimbabwean|Malawi|Malawian|Mozambique|Angolan?|Namibian?|Botswana|Madagascar|Mauritius|Sierra Leone|Liberian?|Gambian?|Benin|Togo|Burkina Faso|Gabon|Sudan|Sudanese|Johannesburg|Cape Town|MTN|Jumia|Flutterwave)\b/,
+  },
+];
+
+/** Feeds often end a summary with the site's own name, which says nothing about the story. */
+const ownSummary = (summary: string) =>
+  summary.replace(/(The post .{0,300})?appeared first on.*$/is, "");
+
+/**
+ * Where a story happens, judged by its own words and never by where the publisher is based.
+ * A place in the headline counts fully, one that is only in the summary counts half.
+ */
+export function storyPlace(
+  item: Pick<TrendInput, "title" | "summary">,
+): { name: string; points: number; inHeadline: boolean } | undefined {
+  const headline = places.find((place) => place.words.test(item.title));
+  if (headline) return { name: headline.name, points: headline.points, inHeadline: true };
+  const summary = ownSummary(item.summary);
+  const mentioned = places.find((place) => place.words.test(summary));
+  return mentioned && { name: mentioned.name, points: mentioned.points / 2, inHeadline: false };
 }
 
 /**
@@ -85,7 +121,12 @@ export function rankTrending<T extends TrendInput>(
   const ranked = groups
     .map((members) => {
       const publishers = [...new Set(members.map((item) => item.sourceName))];
-      const regional = Math.max(...members.map((item) => regionPoints(item.region)));
+      const place = members
+        .map(storyPlace)
+        .reduce(
+          (best, found) => ((found?.points ?? 0) > (best?.points ?? 0) ? found : best),
+          undefined,
+        );
       const hours = Math.max(0, (options.now.getTime() - when(members[0])) / 3_600_000);
       const authority = members.some((item) => item.sourceAuthority === "primary") ? 8 : 0;
       // One report for each publisher, newest first.
@@ -94,15 +135,17 @@ export function rankTrending<T extends TrendInput>(
       );
       const score =
         Math.min(publishers.length - 1, 4) * 30 +
-        regional +
+        (place?.points ?? 0) +
         authority +
         Math.max(0, 20 - (hours * 20) / (options.maxAgeHours ?? 48));
       const reason =
         publishers.length > 1
           ? `Covered by ${publishers.length} sources: ${publishers.join(", ")}`
-          : regional
-            ? `New ${members[0].region} story from ${publishers[0]}`
-            : `New story from ${publishers[0]}`;
+          : place?.inHeadline
+            ? `New ${place.name} story from ${publishers[0]}`
+            : place
+              ? `New story from ${publishers[0]} that mentions ${place.name}`
+              : `New story from ${publishers[0]}`;
       return { lead: reports[0], candidates: reports, score, reason };
     })
     .sort((a, b) => b.score - a.score);

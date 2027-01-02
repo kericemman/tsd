@@ -8,17 +8,17 @@ import { dailyRunDue, nairobiClock } from "./contracts";
 import { renderDailyEmail } from "./newsletter";
 import { withSourcePicture } from "./story-picture";
 import { readSourcePage } from "./source-page";
-import { rankTrending, sameStory, type TrendInput } from "./trending";
+import { rankTrending, sameStory, storyPlace, type TrendInput } from "./trending";
 
 const now = new Date("2027-01-01T06:00:00Z");
 let next = 0;
-function lead(title: string, sourceName: string, region = "Global", hoursAgo = 2): TrendInput {
+function lead(title: string, sourceName: string, hoursAgo = 2, summary = ""): TrendInput {
   next += 1;
   return {
     id: `c${next}`,
     title,
+    summary,
     sourceName,
-    region,
     sourceId: sourceName,
     canonicalUrl: `https://example.org/${next}`,
     sourceAuthority: "trusted_secondary",
@@ -38,14 +38,45 @@ test("differently worded headlines about one event count as one trending story",
   const ranked = rankTrending(
     [
       lead("Startup raises funding for delivery robots", "A"),
-      lead("Safaricom launches satellite internet pilot in Turkana", "B", "Kenya"),
-      lead("Safaricom to pilot satellite internet for Turkana schools", "C", "Kenya"),
+      lead("Safaricom launches satellite internet pilot in Turkana", "B"),
+      lead("Safaricom to pilot satellite internet for Turkana schools", "C"),
     ],
     { now, limit: 5 },
   );
   assert.equal(ranked.length, 2);
   assert.equal(ranked[0].candidates.length, 2);
   assert.match(ranked[0].reason, /Covered by 2 sources/);
+});
+
+test("a story counts as local by what it is about, not by who published it", () => {
+  const place = (title: string, summary = "") => storyPlace({ title, summary })?.name;
+  const argentina = "Banks block cards after breach at Visa-owned company in Argentina";
+  assert.equal(place(argentina), undefined);
+  assert.equal(
+    place(argentina, `The post ${argentina} appeared first on Tech-ish Kenya.`),
+    undefined,
+  );
+  assert.equal(place("Ugandan startup wins funding"), "East Africa");
+  assert.equal(place("M-PESA fees to fall"), "Kenya");
+  assert.equal(place("Phone now costs KSh20,000"), "Kenya");
+  assert.equal(place("South African banks adopt passkeys"), "Africa");
+  assert.equal(place("African-American founders raise more"), undefined);
+  const ranked = rankTrending(
+    [
+      lead(argentina, "Tech-ish"),
+      lead("New app helps farmers sell milk", "Engadget", 2, "Farmers in Nakuru are testing it."),
+      lead("Nairobi buses accept card payments", "TechCrunch"),
+    ],
+    { now, limit: 3 },
+  );
+  assert.deepEqual(
+    ranked.map((story) => story.reason),
+    [
+      "New Kenya story from TechCrunch",
+      "New story from Engadget that mentions Kenya",
+      "New story from Tech-ish",
+    ],
+  );
 });
 
 test("old, future and already covered stories are left out, and one source cannot fill the day", () => {
@@ -58,9 +89,9 @@ test("old, future and already covered stories are left out, and one source canno
   const ranked = rankTrending(
     [
       ...titles.map((title) => lead(title, "A")),
-      lead("Older story about fibre cables", "B", "Kenya", 80),
-      lead("Story dated in the future somehow", "B", "Kenya", -5),
-      lead("Mobile money fees fall across Uganda", "B", "Africa"),
+      lead("Older story about fibre cables", "B", 80),
+      lead("Story dated in the future somehow", "B", -5),
+      lead("Mobile money fees fall across Uganda", "B"),
     ],
     { now, limit: 4, covered: ["Mobile money fees fall across Uganda today"] },
   );
