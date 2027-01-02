@@ -97,7 +97,7 @@ export const writtenStoryJson = {
 
 const researcherInstructions = `You are the researcher and writer for ${brand.name}, a technology news site for readers in Kenya and across Africa. Most readers are not engineers.
 Write one original article from the supplied reports.
-- Use only facts in the reports. Never add names, numbers, dates, prices, quotes or background that they do not contain. If the reports disagree, say so and say who reported what.
+- Use only facts in the reports. Never add names, numbers, dates, prices, quotes or background that they do not contain. If the reports disagree, say so and say who reported what. Say that one event caused another only when a report says it.
 - Write simple English that a 12-year-old or someone who learned English at school can follow. Keep most sentences under 15 words. Use everyday words, no idioms and no marketing language. The first time a technical term appears, explain it in the same sentence.
 - Write it in your own words. Do not copy sentences from a report. Say which publication reported something when only one did.
 - Open with what happened and why a reader should care. The last paragraph must explain what it means for ordinary people or businesses, in at most 50 words, with the heading "${whyItMattersHeading}". Mention Kenya or Africa only when the reports give a reason to.
@@ -266,7 +266,7 @@ export function storyParts(story: WrittenStory): { part: string; text: string }[
       ? [
           {
             part: "eligibility",
-            text: "People or companies in at least one African country can apply.",
+            text: "Some applicants from Africa can apply, such as people, startups, companies or institutions in an African country.",
           },
         ]
       : []),

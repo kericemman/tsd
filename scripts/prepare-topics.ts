@@ -52,7 +52,7 @@ async function main() {
     // Shows what would be picked, without any AI.
     const now = new Date();
     const candidates = await store.recentCandidates(now, 72);
-    const covered = await store.recentlyCovered(now);
+    const covered = await store.recentlyCovered(now, true);
     for (const topic of storyTopics) {
       console.log(`\n${topic}`);
       for (const story of rankTopic(candidates, topic, { now, limit: 4, covered }))

@@ -223,7 +223,7 @@ export async function prepareTopicStory(
   const ranked = rankTopic(candidates, topic, {
     now,
     limit: tries,
-    covered: await recentlyCovered(now),
+    covered: await recentlyCovered(now, true),
   });
   const results: DailyItem[] = [];
   for (const story of ranked) {

@@ -237,9 +237,10 @@ export async function addDailyItems(now: Date, items: DailyItem[]): Promise<Dail
   const { runs } = await collections();
   const at = now.toISOString();
   const { day } = nairobiClock(now);
-  // A new try replaces the failed one, so the page does not list the same story twice.
+  // A new try replaces the unsuccessful one, so the page does not list the same story twice.
   for (const { title } of items)
-    await runs.updateOne({ day }, { $pull: { items: { status: "failed", title } } });
+    for (const status of ["failed", "held"] as const)
+      await runs.updateOne({ day }, { $pull: { items: { status, title } } });
   const run = await runs.findOneAndUpdate(
     { day },
     {
@@ -307,7 +308,11 @@ export async function recentCandidates(now: Date, hours = 48): Promise<Candidate
 }
 
 /** Headlines already handled in the last week, so a story is not written twice. */
-export async function recentlyCovered(now: Date): Promise<string[]> {
+export async function recentlyCovered(
+  now: Date,
+  /** The everyday run leaves held stories alone. A request for a section may try them again. */
+  retryHeld = false,
+): Promise<string[]> {
   await connectMongoDB();
   const db = mongoose.connection.db;
   if (!db) throw new Error("MongoDB unavailable");
@@ -322,7 +327,9 @@ export async function recentlyCovered(now: Date): Promise<string[]> {
   return [
     // A story that failed was never written, so it may be tried again.
     ...runs.flatMap((run) =>
-      run.items.filter((item) => item.status !== "failed").map((item) => item.title),
+      run.items
+        .filter((item) => item.status !== "failed" && !(retryHeld && item.status === "held"))
+        .map((item) => item.title),
     ),
     ...stories.map((story) => story.headline),
   ];
