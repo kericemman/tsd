@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { currentStaff } from "@/modules/newsroom/auth";
 import { getCluster } from "@/modules/collector/clusters";
 import { latestClusterResearch } from "@/modules/ai/research";
+import { SubmitButton } from "@/components/newsroom-action";
 import { DeskHeader } from "@/components/newsroom-desk";
 
 export const dynamic = "force-dynamic";
@@ -39,15 +40,20 @@ export default async function ClusterPage({
             <h2 id="research-title">Research starting point</h2>
           </div>
           <form action={`/api/newsroom/clusters/${encodeURIComponent(id)}/research`} method="post">
-            <button className="newsroom-button" type="submit">
+            <SubmitButton className="newsroom-button" working="Working…">
               {pack ? "Refresh research" : "Generate research"}
-            </button>
+            </SubmitButton>
           </form>
         </div>
         <p className="newsroom-note">
           AI suggestions are unverified and require source review. They cannot publish or change a
           story.
         </p>
+        {result === "ready" && (
+          <p role="status" className="form-success">
+            The research is ready. Read it below.
+          </p>
+        )}
         {result === "unavailable" && (
           <p role="alert" className="form-error">
             Research is unavailable until the OpenAI API key is configured.

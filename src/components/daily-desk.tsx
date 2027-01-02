@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { DailyItem, DailyRun, DailySettings } from "@/modules/daily/contracts";
 import { pictureLine } from "@/modules/publication/presentation";
 import type { ArticleBlock, PublicSource } from "@/modules/publication/repository";
@@ -60,16 +61,8 @@ const problems: Record<string, string> = {
 };
 const explain = (code: string) => problems[code] ?? "Something went wrong. Try again shortly.";
 
-async function call(path: string, method: "POST" | "PATCH", body?: unknown) {
-  const response = await fetch(`/api/newsroom/daily${path}`, {
-    method,
-    headers: body ? { "Content-Type": "application/json" } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(explain((result as { code?: string }).code ?? ""));
-  return result;
-}
+const call = <T,>(path: string, method: "POST" | "PATCH", body?: unknown) =>
+  send<T>(`/api/newsroom/daily${path}`, body, { method, problems });
 
 function plain(block: ArticleBlock): React.ReactNode {
   switch (block.kind) {
@@ -159,19 +152,18 @@ export function DailyDesk({
   setup: Setup;
 }) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
-  const [approved, setApproved] = useState<string[]>([]);
+  const { busy: pending, act } = useAction({ refresh: true });
   const [openId, setOpenId] = useState<string>();
   const [pictures, setPictures] = useState<string[]>([]);
   const ready = stories.filter((item) => item.status === "ready" && item.story);
-  const chosen = ready.filter((item) => approved.includes(item.id));
+  // An approval counts for the version that was read, so an edited story waits again.
+  const isApproved = (item: DailyStoryView) =>
+    Boolean(item.story && item.approval?.revision === item.story.revision);
+  const chosen = ready.filter(isApproved);
   const undecided = ready.length - chosen.length;
   // With nothing opened by hand, show the first story that still needs a decision.
   const current =
-    ready.find((item) => item.id === openId) ??
-    ready.find((item) => !approved.includes(item.id)) ??
-    ready[0];
+    ready.find((item) => item.id === openId) ?? ready.find((item) => !isApproved(item)) ?? ready[0];
   const others = stories.filter((item) => !ready.includes(item) && item.status !== "published");
   const published = stories.filter((item) => item.status === "published");
   const working = run?.status === "running" || run?.status === "requested";
@@ -184,22 +176,13 @@ export function DailyDesk({
     return () => clearInterval(timer);
   }, [working, sending, router]);
 
-  async function act(work: () => Promise<string>) {
-    setPending(true);
-    setMessage("");
-    try {
-      setMessage(await work());
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : explain(""));
-    } finally {
-      setPending(false);
-    }
-  }
-
   const publish = (sendEmail: boolean) =>
     act(async () => {
-      const result = (await call("/publish", "POST", {
+      const result = await call<{
+        published: string[];
+        problems: { itemId: string; code: string }[];
+        emailQueued: boolean;
+      }>("/publish", "POST", {
         runId: run!.id,
         sendEmail,
         stories: chosen.map((item) => ({
@@ -207,19 +190,18 @@ export function DailyDesk({
           revision: item.story!.revision,
           useSourcePicture: pictures.includes(item.id),
         })),
-      })) as {
-        published: string[];
-        problems: { itemId: string; code: string }[];
-        emailQueued: boolean;
-      };
+      });
       const count = `${result.published.length} published.`;
       if (result.problems.length)
-        return `${count} ${result.problems
-          .map((problem) => {
-            const title = stories.find((item) => item.id === problem.itemId)?.title ?? "A story";
-            return `“${title}” was not published: ${explain(problem.code)}`;
-          })
-          .join(" ")}${sendEmail ? " The email was not sent." : ""}`;
+        return {
+          tone: "error" as const,
+          text: `${count} ${result.problems
+            .map((problem) => {
+              const title = stories.find((item) => item.id === problem.itemId)?.title ?? "A story";
+              return `“${title}” was not published: ${explain(problem.code)}`;
+            })
+            .join(" ")}${sendEmail ? " The email was not sent." : ""}`,
+        };
       return result.emailQueued ? `${count} The email is on its way.` : count;
     });
 
@@ -244,15 +226,28 @@ export function DailyDesk({
       "Picture storage is not set up (the R2 settings), so stories have no cover pictures.",
   ].filter((need): need is string => Boolean(need));
 
-  const approve = (item: DailyStoryView) => {
-    setApproved((ids) => [...ids, item.id]);
-    // The next story waiting after this one, or the first one that still waits.
-    const position = ready.indexOf(item);
-    const next = [...ready.slice(position + 1), ...ready.slice(0, position)].find(
-      (other) => !approved.includes(other.id),
-    );
-    setOpenId((next ?? item).id);
-  };
+  const approve = (item: DailyStoryView, approved: boolean) =>
+    act(async () => {
+      await call("/approve", "POST", {
+        runId: run!.id,
+        itemId: item.id,
+        revision: item.story!.revision,
+        approved,
+      });
+      if (!approved) {
+        setOpenId(item.id);
+        return "Approval taken back.";
+      }
+      // The next story waiting after this one, or the first one that still waits.
+      const position = ready.indexOf(item);
+      const next = [...ready.slice(position + 1), ...ready.slice(0, position)].find(
+        (other) => !isApproved(other),
+      );
+      setOpenId((next ?? item).id);
+      return next
+        ? "Approved. Here is the next story."
+        : "Approved. Every story is decided, so you can publish.";
+    });
   const stepNow = working ? 1 : ready.length ? (undecided ? 2 : 3) : published.length ? 3 : 0;
   const steps = [
     {
@@ -336,9 +331,7 @@ export function DailyDesk({
         )}
       </section>
 
-      <p className="daily-message" role="status">
-        {message || (run?.isToday && run.error ? explain(run.error) : "")}
-      </p>
+      <p className="daily-message">{run?.isToday && run.error ? explain(run.error) : ""}</p>
 
       {setup.feeds < 3 && (
         <section className="daily-now">
@@ -352,7 +345,7 @@ export function DailyDesk({
             disabled={pending}
             onClick={() =>
               act(async () => {
-                const { added } = (await call("/sources", "POST")) as { added: number };
+                const { added } = await call<{ added: number }>("/sources", "POST");
                 return `${added} feeds added. The first stories arrive within a few minutes.`;
               })
             }
@@ -449,16 +442,14 @@ export function DailyDesk({
               </label>
             )}
             <div className="daily-actions">
-              {approved.includes(current.id) ? (
+              {isApproved(current) ? (
                 <>
                   <span className="daily-pass">Approved</span>
                   <button
                     type="button"
                     className="nr-button"
-                    onClick={() => {
-                      setApproved((ids) => ids.filter((id) => id !== current.id));
-                      setOpenId(current.id);
-                    }}
+                    disabled={pending}
+                    onClick={() => void approve(current, false)}
                   >
                     Undo
                   </button>
@@ -467,7 +458,8 @@ export function DailyDesk({
                 <button
                   type="button"
                   className="nr-button nr-button-primary"
-                  onClick={() => approve(current)}
+                  disabled={pending}
+                  onClick={() => void approve(current, true)}
                 >
                   {undecided > 1 ? "Approve and go to next" : "Approve"}
                 </button>
@@ -482,7 +474,6 @@ export function DailyDesk({
                 onClick={() =>
                   act(async () => {
                     await call("/skip", "POST", { runId: run.id, itemId: current.id });
-                    setApproved((ids) => ids.filter((id) => id !== current.id));
                     setOpenId(undefined);
                     return "Left out. The draft stays in Stories.";
                   })
@@ -506,8 +497,8 @@ export function DailyDesk({
                     onClick={() => setOpenId(item.id)}
                   >
                     <strong>{item.story!.headline}</strong>
-                    <span data-approved={approved.includes(item.id)}>
-                      {approved.includes(item.id)
+                    <span data-approved={isApproved(item)}>
+                      {isApproved(item)
                         ? "Approved"
                         : item.id === current.id
                           ? "You are here"
@@ -637,7 +628,7 @@ function DailySettingsForm({
 }: {
   saved: DailySettings;
   busy: boolean;
-  save: (values: DailySettings, done: string) => Promise<void>;
+  save: (values: DailySettings, done: string) => Promise<boolean>;
 }) {
   const [values, setValues] = useState(saved);
   return (

@@ -43,6 +43,8 @@ export type DailyItem = {
   removedParagraphs: number;
   sourcePicture?: SourcePicture;
   error?: string;
+  /** The owner's yes to one version. An edit after it makes the story wait for approval again. */
+  approval?: { revision: number; at: string; by: string };
 };
 
 export type DailyEmail = {

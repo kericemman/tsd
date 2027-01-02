@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { notify, send, useAction } from "@/components/newsroom-action";
 import { useRouter } from "next/navigation";
 import type { ProductionJob } from "@/modules/production/workflow";
 import type { VisualPack } from "@/modules/production/visual";
@@ -18,8 +19,7 @@ export function VisualCreationWorkspace({
   const [pack, setPack] = useState(initialPack);
   const [concept, setConcept] = useState(initialPack?.concept ?? "");
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const active =
     job.stage === "visual_creation" && ["queued", "running", "failed"].includes(job.state);
   const canRetry = job.state !== "failed" || Boolean(job.issue?.retryable);
@@ -34,11 +34,11 @@ export function VisualCreationWorkspace({
           const result = await response.json();
           setPack(result.pack);
           if (result.pack?.status === "failed") {
-            setMessage("Generation stopped. Review the error before submitting another request.");
+            notify("error", "The picture could not be made. Read the reason before you try again.");
             router.refresh();
           }
           if (result.pack?.status === "pending_review")
-            setMessage("Illustration generated. Review its context before approval.");
+            notify("success", "The picture is ready. Look at it before you approve.");
         }
       } catch {
         /* Keep polling while the worker is running. */
@@ -46,31 +46,18 @@ export function VisualCreationWorkspace({
     }, 5000);
     return () => window.clearInterval(timer);
   }, [job.id, pack?.status, router]);
-  async function act(input: Record<string, unknown>) {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/visual`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
+  const perform = (input: Record<string, unknown>) =>
+    void act(async () => {
+      const result = await send<{ pack: VisualPack }>(
+        `/api/newsroom/production/${job.id}/visual`,
+        input,
+      );
       setPack(result.pack);
-      if (input.type === "complete") window.location.reload();
-      else
-        setMessage(
-          input.type === "generate"
-            ? "Illustration queued. This panel will update when it is ready."
-            : "Decision saved.",
-        );
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Visual action failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      if (input.type === "complete") return { text: "This step is finished.", reload: true };
+      return input.type === "generate"
+        ? "The picture is being made. It appears here when it is ready."
+        : "Your decision is saved.";
+    });
   return (
     <section className="newsroom-panel visual-creation-workspace" aria-label="Visual creation">
       <h2>Make the image serve the story</h2>
@@ -92,7 +79,6 @@ export function VisualCreationWorkspace({
           {pack.decision && `· ${pack.decision.replaceAll("_", " ")}`}
         </p>
       )}
-      {message && <p role="status">{message}</p>}
       {pack?.status === "failed" && (
         <p role="alert">
           Generation failed: {pack.errorCode ?? "UNKNOWN_ERROR"}.
@@ -149,7 +135,7 @@ export function VisualCreationWorkspace({
             <button
               type="button"
               disabled={busy || note.trim().length < 10}
-              onClick={() => void act({ type: "skip", rationale: note })}
+              onClick={() => perform({ type: "skip", rationale: note })}
             >
               Continue without illustration
             </button>
@@ -166,9 +152,9 @@ export function VisualCreationWorkspace({
             <button
               type="button"
               disabled={busy || concept.trim().length < 15}
-              onClick={() => void act({ type: "generate", concept })}
+              onClick={() => perform({ type: "generate", concept })}
             >
-              {busy ? "Queuing illustration…" : "Generate conceptual illustration"}
+              Generate conceptual illustration
             </button>
             <small>
               This authorizes one paid image request for this story. The result stays private until
@@ -191,14 +177,14 @@ export function VisualCreationWorkspace({
             <button
               type="button"
               disabled={busy || note.trim().length < 10}
-              onClick={() => void act({ type: "review", approved: true, note })}
+              onClick={() => perform({ type: "review", approved: true, note })}
             >
               Approve illustration
             </button>
             <button
               type="button"
               disabled={busy || note.trim().length < 10}
-              onClick={() => void act({ type: "review", approved: false, note })}
+              onClick={() => perform({ type: "review", approved: false, note })}
             >
               Reject illustration
             </button>
@@ -206,7 +192,7 @@ export function VisualCreationWorkspace({
         </div>
       )}
       {active && canReview && pack?.status === "ready" && (
-        <button type="button" disabled={busy} onClick={() => void act({ type: "complete" })}>
+        <button type="button" disabled={busy} onClick={() => perform({ type: "complete" })}>
           Complete visual stage
         </button>
       )}

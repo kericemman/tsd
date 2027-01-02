@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { notify, send, useAction } from "@/components/newsroom-action";
 import type { StaffRole } from "@/modules/newsroom/policy";
 import { claimAssessment, evidenceReadiness } from "@/modules/production/evidence-review";
 import type { EvidenceAction, EvidencePack } from "@/modules/production/evidence";
@@ -28,44 +29,40 @@ export function EvidenceWorkspace({
   pack: EvidencePack | null;
   role: StaffRole;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const editable =
     job.stage === "evidence" && job.state === "running" && pack?.status === "collecting";
   const mayComplete = role === "super_admin" || role === "editor";
   const issues = pack ? evidenceReadiness(pack) : [];
 
-  async function send(operation: "begin" | "update" | "complete", action?: EvidenceAction) {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/evidence`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ operation, expectedVersion: pack?.version, action }),
-      });
-      const result = (await response.json()) as { code?: string };
-      if (!response.ok)
-        throw new Error(
-          errorMessages[result.code ?? ""] ?? "The evidence change could not be saved.",
-        );
-      window.location.reload();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "The evidence change could not be saved.",
+  const change = (operation: "begin" | "update" | "complete", action?: EvidenceAction) =>
+    void act(async () => {
+      await send(
+        `/api/newsroom/production/${job.id}/evidence`,
+        { operation, expectedVersion: pack?.version, action },
+        { problems: errorMessages },
       );
-      setBusy(false);
-    }
-  }
+      return {
+        text:
+          operation === "begin"
+            ? "Started. The sources are below."
+            : operation === "complete"
+              ? "This step is finished."
+              : action?.type.startsWith("remove") || action?.type.startsWith("unlink")
+                ? "Removed."
+                : "Saved.",
+        reload: true,
+      };
+    });
 
   function submit(createAction: (form: FormData) => EvidenceAction) {
     return (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       try {
         const form = new FormData(event.currentTarget);
-        void send("update", createAction(form));
+        change("update", createAction(form));
       } catch {
-        setMessage("Check the entered date and fields, then try again.");
+        notify("error", "Check the entered date and fields, then try again.");
       }
     };
   }
@@ -81,11 +78,6 @@ export function EvidenceWorkspace({
         </div>
         <span className="lead-review-state">{pack?.status ?? "Not started"}</span>
       </div>
-      {message && (
-        <p role="alert" className="form-error form-error">
-          {message}
-        </p>
-      )}
       {!pack ? (
         <div className="evidence-empty">
           <p>
@@ -93,8 +85,8 @@ export function EvidenceWorkspace({
             them as verified reporting or fetch full articles.
           </p>
           {job.stage === "evidence" && ["queued", "running"].includes(job.state) && (
-            <button type="button" disabled={busy} onClick={() => void send("begin")}>
-              {busy ? "Starting…" : "Start evidence pack"}
+            <button type="button" disabled={busy} onClick={() => change("begin")}>
+              Start evidence pack
             </button>
           )}
         </div>
@@ -149,7 +141,7 @@ export function EvidenceWorkspace({
                           type="button"
                           disabled={busy}
                           onClick={() =>
-                            void send("update", {
+                            change("update", {
                               type: "remove_document",
                               documentId: document.id,
                             })
@@ -201,7 +193,7 @@ export function EvidenceWorkspace({
                                       type="button"
                                       disabled={busy}
                                       onClick={() =>
-                                        void send("update", {
+                                        change("update", {
                                           type: "unlink_claim",
                                           claimId: claim.id,
                                           evidenceId: link.id,
@@ -223,7 +215,7 @@ export function EvidenceWorkspace({
                             type="button"
                             disabled={busy}
                             onClick={() =>
-                              void send("update", { type: "remove_claim", claimId: claim.id })
+                              change("update", { type: "remove_claim", claimId: claim.id })
                             }
                           >
                             Remove claim
@@ -256,7 +248,7 @@ export function EvidenceWorkspace({
                             type="button"
                             disabled={busy}
                             onClick={() =>
-                              void send("update", { type: "remove_timeline", timelineId: item.id })
+                              change("update", { type: "remove_timeline", timelineId: item.id })
                             }
                           >
                             Remove event
@@ -281,7 +273,7 @@ export function EvidenceWorkspace({
                             type="button"
                             disabled={busy}
                             onClick={() =>
-                              void send("update", {
+                              change("update", {
                                 type: "remove_relationship",
                                 relationshipId: item.id,
                               })
@@ -312,7 +304,7 @@ export function EvidenceWorkspace({
                   <button
                     type="button"
                     disabled={busy || issues.length > 0}
-                    onClick={() => void send("complete")}
+                    onClick={() => change("complete")}
                   >
                     Complete evidence stage
                   </button>

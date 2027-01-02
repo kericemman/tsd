@@ -5,7 +5,7 @@ import { getMediaAsset, reviewMediaAsset } from "@/modules/media/store";
 import type { DailyItem } from "./contracts";
 import { copySourcePicture } from "./pictures";
 import { withSourcePicture } from "./story-picture";
-import { getDailyRun, queueDailyEmail, updateDailyItem } from "./store";
+import { getDailyRun, queueDailyEmail, setDailyApproval, updateDailyItem } from "./store";
 
 async function approvePictures(story: StoryRecord, actor: StaffActor): Promise<void> {
   const ids = [
@@ -94,6 +94,27 @@ export async function publishDaily(
   if (input.sendEmail && !result.problems.length)
     result.emailQueued = await queueDailyEmail(run.id, actor);
   return result;
+}
+
+/** Records the owner's yes, or takes it back. Publishing stays a separate step. */
+export async function approveDailyStory(
+  input: { runId: string; itemId: string; revision: number; approved: boolean },
+  actor: StaffActor,
+): Promise<void> {
+  if (!actor.active || actor.role !== "super_admin") throw new Error("FORBIDDEN");
+  const run = await getDailyRun(input.runId);
+  const item = run?.items.find((entry) => entry.id === input.itemId);
+  if (!item?.storyId || item.status !== "ready") throw new Error("NOT_FOUND");
+  const story = await getNewsroomStory(item.storyId);
+  if (!story) throw new Error("NOT_FOUND");
+  if (input.approved && story.revision !== input.revision) throw new Error("REVISION_CONFLICT");
+  await setDailyApproval(
+    input.runId,
+    input.itemId,
+    input.approved
+      ? { revision: story.revision, at: new Date().toISOString(), by: actor.id }
+      : undefined,
+  );
 }
 
 export async function skipDailyStory(

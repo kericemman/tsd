@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { currentStaff } from "@/modules/newsroom/auth";
 import { premiumSupportSnapshot } from "@/modules/premium/store";
+import { SubmitButton } from "@/components/newsroom-action";
 import { DeskEmpty, DeskHeader } from "@/components/newsroom-desk";
 
 export const dynamic = "force-dynamic";
@@ -40,7 +41,7 @@ export default async function PremiumOperations({
           </p>
         )}
         {params.checked && (
-          <p role="status">
+          <p role="status" className="form-success">
             Checked {params.checked}; confirmed {params.applied ?? "0"}; errors{" "}
             {params.errors ?? "0"}.
           </p>
@@ -51,9 +52,9 @@ export default async function PremiumOperations({
           </p>
         )}
         <form action="/api/newsroom/premium/reconcile" method="post" className="desk-item-actions">
-          <button type="submit" disabled={!process.env.PAYSTACK_SECRET_KEY}>
+          <SubmitButton working="Checking…" disabled={!process.env.PAYSTACK_SECRET_KEY}>
             Check payments
-          </button>
+          </SubmitButton>
         </form>
       </section>
       <div className="desk-section-head">

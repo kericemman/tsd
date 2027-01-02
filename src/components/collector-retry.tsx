@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function CollectorRetry({
   queue,
@@ -9,30 +9,19 @@ export function CollectorRetry({
   queue: "source-fetch" | "candidate-cluster" | "candidate-embed";
   id: string;
 }) {
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function retry() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/newsroom/collector/retry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ queue, id }),
-      });
-      if (!response.ok) throw new Error("Could not retry this job");
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not retry this job");
-      setBusy(false);
-    }
-  }
+  const { busy, act } = useAction();
   return (
-    <>
-      <button type="button" disabled={busy} onClick={() => void retry()}>
-        Retry job
-      </button>
-      <span role="status">{message}</span>
-    </>
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() =>
+        void act(async () => {
+          await send("/api/newsroom/collector/retry", { queue, id });
+          return { text: "The job will be tried again.", reload: true };
+        })
+      }
+    >
+      Retry job
+    </button>
   );
 }

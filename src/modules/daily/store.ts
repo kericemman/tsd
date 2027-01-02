@@ -271,6 +271,19 @@ export async function updateDailyItem(
   );
 }
 
+export async function setDailyApproval(
+  runId: string,
+  itemId: string,
+  approval: DailyItem["approval"],
+): Promise<void> {
+  const { runs } = await collections();
+  const changed = await runs.updateOne(
+    { id: runId, items: { $elemMatch: { id: itemId, status: "ready" } } },
+    approval ? { $set: { "items.$.approval": approval } } : { $unset: { "items.$.approval": "" } },
+  );
+  if (!changed.matchedCount) throw new Error("NOT_FOUND");
+}
+
 export async function finishDailyRun(
   runId: string,
   values: Pick<DailyRun, "status"> & Partial<Pick<DailyRun, "error" | "nextAttemptAt" | "readyAt">>,

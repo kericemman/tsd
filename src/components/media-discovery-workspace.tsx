@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { MediaPack } from "@/modules/production/media";
 import type { ProductionJob } from "@/modules/production/workflow";
 
@@ -14,63 +15,25 @@ export function MediaDiscoveryWorkspace({
   canReview: boolean;
 }) {
   const [pack, setPack] = useState(initialPack);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const [credit, setCredit] = useState("");
   const [permissionBasis, setPermissionBasis] = useState("");
   const [reviewNote, setReviewNote] = useState("");
   const [noCoverNote, setNoCoverNote] = useState("");
   const active = job.stage === "media_discovery" && job.state === "queued";
 
-  async function act(input: Record<string, unknown>) {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/media`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        const fields = Array.isArray(result.fields)
-          ? result.fields
-              .map((field: { field: string; code: string }) => `${field.field} (${field.code})`)
-              .join(", ")
-          : "";
-        const help: Record<string, string> = {
-          INVALID_INPUT: fields
-            ? `Check these fields: ${fields}`
-            : "The request was rejected. Check the form values.",
-          RESEARCH_NOT_READY: "A valid research pack is required before discovering media.",
-          MEDIA_STAGE_UNAVAILABLE:
-            "Media discovery is no longer the current step. Refresh the page.",
-          MEDIA_RIGHTS_REQUIRED:
-            "Enter a credit line and a permission basis of at least 10 characters.",
-          MEDIA_REVIEW_NOTE_REQUIRED: "Enter a review note of at least 10 characters.",
-          MEDIA_NOT_READY: "Review the candidates or record why no suitable cover is available.",
-          MEDIA_REVIEW_REQUIRED: "An editor or super admin must complete media discovery.",
-          SOURCE_CHANGED:
-            "A source changed or was withdrawn. Review the source and refresh evidence before continuing.",
-          PRODUCTION_PAUSED: "This production is paused. Review its workflow controls.",
-          STAGE_PAUSED: "Media discovery is paused. Review the stage controls.",
-          STAGE_NOT_QUEUED: "The stage has already started. Refresh the page to check its state.",
-        };
-        throw new Error(help[result.code] ?? result.code ?? `HTTP ${response.status}`);
-      }
-      setPack(result.pack);
-      setMessage(
-        input.type === "discover"
-          ? "Official-page metadata checked. Review any candidate before use."
-          : "Saved.",
+  const perform = (input: Record<string, unknown>) =>
+    void act(async () => {
+      const result = await send<{ pack: MediaPack }>(
+        `/api/newsroom/production/${job.id}/media`,
+        input,
       );
-      if (input.type === "complete") window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Media action failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      setPack(result.pack);
+      if (input.type === "complete") return { text: "This step is finished.", reload: true };
+      return input.type === "discover"
+        ? "The official pages were checked. Look at each picture before you use it."
+        : "Saved.";
+    });
 
   return (
     <section className="newsroom-panel media-discovery-workspace" aria-label="Media discovery">
@@ -80,11 +43,10 @@ export function MediaDiscoveryWorkspace({
         Check the image’s context and permission before approving it.
       </p>
       {active && (
-        <button type="button" disabled={busy} onClick={() => void act({ type: "discover" })}>
-          {busy ? "Checking pages…" : "Discover from official pages"}
+        <button type="button" disabled={busy} onClick={() => perform({ type: "discover" })}>
+          Discover from official pages
         </button>
       )}
-      {message && <p role="status">{message}</p>}
       {pack?.candidates.length ? (
         <div className="media-candidate-grid">
           {pack.candidates.map((candidate) => (
@@ -145,7 +107,7 @@ export function MediaDiscoveryWorkspace({
                       type="button"
                       disabled={busy || !credit.trim() || permissionBasis.trim().length < 10}
                       onClick={() =>
-                        void act({
+                        perform({
                           type: "review",
                           candidateId: candidate.id,
                           rightsStatus: "approved",
@@ -162,7 +124,7 @@ export function MediaDiscoveryWorkspace({
                       type="button"
                       disabled={busy || reviewNote.trim().length < 10}
                       onClick={() =>
-                        void act({
+                        perform({
                           type: "review",
                           candidateId: candidate.id,
                           rightsStatus: "rejected",
@@ -205,7 +167,7 @@ export function MediaDiscoveryWorkspace({
             <button
               type="button"
               disabled={busy || noCoverNote.trim().length < 10}
-              onClick={() => void act({ type: "no_cover", note: noCoverNote })}
+              onClick={() => perform({ type: "no_cover", note: noCoverNote })}
             >
               Record no suitable cover
             </button>
@@ -215,7 +177,7 @@ export function MediaDiscoveryWorkspace({
       {active &&
         canReview &&
         (pack?.selectedCandidateId || pack?.decision === "no_suitable_media") && (
-          <button type="button" disabled={busy} onClick={() => void act({ type: "complete" })}>
+          <button type="button" disabled={busy} onClick={() => perform({ type: "complete" })}>
             Complete media discovery
           </button>
         )}

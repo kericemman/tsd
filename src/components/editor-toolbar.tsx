@@ -53,7 +53,7 @@ export function EditorToolbar({
   canReview: boolean;
   storyId?: string;
   hasWhy: boolean;
-  onMessage: (message: string) => void;
+  onMessage: (tone: "success" | "error", text: string) => void;
 }) {
   const [panel, setPanel] = useState<Panel>(null);
   const [linkUrl, setLinkUrl] = useState("");
@@ -86,21 +86,20 @@ export function EditorToolbar({
       const url = new URL(linkUrl.trim());
       if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid protocol");
       if (editor.state.selection.empty && !on.link) {
-        onMessage("Select the words you want to link first.");
+        onMessage("error", "Select the words you want to link first.");
         return;
       }
       chain().extendMarkRange("link").setLink({ href: url.toString() }).run();
       setPanel(null);
-      onMessage("");
     } catch {
-      onMessage("Enter a full web address that starts with https://");
+      onMessage("error", "Enter a full web address that starts with https://");
     }
   }
 
   function addVideo() {
     const videoId = youtubeVideoId(video.url.trim());
     if (!videoId || !video.title.trim() || !video.credit.trim()) {
-      onMessage("Enter a YouTube address, a title and who made the video.");
+      onMessage("error", "Enter a YouTube address, a title and who made the video.");
       return;
     }
     chain()
@@ -111,7 +110,7 @@ export function EditorToolbar({
       .run();
     setVideo({ url: "", title: "", credit: "" });
     setPanel(null);
-    onMessage("Video added.");
+    onMessage("success", "Video added.");
   }
 
   const button = (
@@ -308,7 +307,10 @@ export function EditorToolbar({
                 })
                 .run();
               setPanel(null);
-              onMessage("Picture added. Its rights must be approved before you publish.");
+              onMessage(
+                "success",
+                "Picture added. Its rights must be approved before you publish.",
+              );
             }}
           />
         </div>

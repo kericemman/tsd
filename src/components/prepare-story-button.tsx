@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 const messages: Record<string, string> = {
   CANDIDATE_UNAVAILABLE: "This lead is no longer available for preparation.",
@@ -16,36 +16,25 @@ export function PrepareStoryButton({
   candidateId: string;
   clusterId?: string;
 }) {
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
-
-  async function prepare() {
-    setPending(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/newsroom/production", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ candidateId, clusterId }),
-      });
-      const result = (await response.json()) as { id?: string; code?: string };
-      if (!response.ok || !result.id)
-        throw new Error(
-          messages[result.code ?? ""] ?? "The lead could not be prepared. Try again.",
-        );
-      window.location.assign(`/newsroom/production/${encodeURIComponent(result.id)}`);
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The lead could not be prepared.");
-      setPending(false);
-    }
-  }
+  const { busy, act } = useAction();
+  const prepare = () =>
+    void act(async () => {
+      const { id } = await send<{ id: string }>(
+        "/api/newsroom/production",
+        { candidateId, clusterId },
+        { problems: messages },
+      );
+      return {
+        text: "The story is ready to prepare.",
+        go: `/newsroom/production/${encodeURIComponent(id)}`,
+      };
+    });
 
   return (
     <div className="prepare-story-action">
-      <button className="newsroom-button" type="button" disabled={pending} onClick={prepare}>
-        {pending ? "Preparing…" : "Prepare story"}
+      <button className="newsroom-button" type="button" disabled={busy} onClick={prepare}>
+        Prepare story
       </button>
-      <p role="status">{message}</p>
     </div>
   );
 }

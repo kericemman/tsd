@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { DraftPack } from "@/modules/production/draft-contract";
 import type { ProductionJob } from "@/modules/production/workflow";
 
@@ -24,8 +25,9 @@ export function DraftWorkspace({
   const [state, setState] = useState(job.state);
   const [stage, setStage] = useState(job.stage);
   const [issue, setIssue] = useState(job.issue);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [preparing, setPreparing] = useState(false);
+  const { busy: acting, act } = useAction();
+  const busy = preparing || acting;
   useEffect(() => {
     if (
       stage !== "draft" ||
@@ -44,46 +46,27 @@ export function DraftWorkspace({
         setState(result.state);
         setStage(result.stage);
         setIssue(result.issue);
-        if (result.pack || result.state === "failed") setBusy(false);
+        if (result.pack || result.state === "failed") setPreparing(false);
       } catch {
         /* Keep the current state until the next poll. */
       }
     }, 5000);
     return () => window.clearInterval(timer);
   }, [busy, job.id, stage, state]);
-  async function generate() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/draft`, { method: "POST" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
+  const generate = () =>
+    void act(async () => {
+      const result = await send<{ queued?: boolean }>(`/api/newsroom/production/${job.id}/draft`);
+      setPreparing(true);
       setState("running");
-      setMessage(
-        result.queued
-          ? "Draft queued. The worker is preparing it."
-          : "Draft generation is already queued or running.",
-      );
-    } catch (error) {
-      setBusy(false);
-      setMessage(error instanceof Error ? error.message : "Could not queue draft.");
-    }
-  }
-  async function rebind() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/story-revision`, {
-        method: "POST",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not sync the story revision.");
-      setBusy(false);
-    }
-  }
+      return result.queued
+        ? "Writing has started. The draft appears here when it is ready."
+        : "The draft is already being written.";
+    });
+  const rebind = () =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${job.id}/story-revision`);
+      return { text: "The newest version is used now.", reload: true };
+    });
   return (
     <section className="newsroom-panel draft-workspace" aria-label="Original editorial draft">
       <h2>Source-backed first draft</h2>
@@ -91,7 +74,6 @@ export function DraftWorkspace({
         The agent writes from the research facts, maps each paragraph to reviewed source extracts,
         and opens the result in TipTap. Its claims remain unverified until an editor checks them.
       </p>
-      {message && <p role="status">{message}</p>}
       {issue && (
         <p role="alert" className="form-error">
           {issue.code}: {issue.detail}
@@ -134,7 +116,7 @@ export function DraftWorkspace({
             job.storyBinding &&
             latestStoryRevision > job.storyBinding.revision && (
               <p>
-                <button type="button" disabled={busy} onClick={() => void rebind()}>
+                <button type="button" disabled={busy} onClick={rebind}>
                   Sync edited revision {latestStoryRevision} for citation review
                 </button>
               </p>
@@ -152,7 +134,7 @@ export function DraftWorkspace({
         <>
           <p>Status: {state.replaceAll("_", " ")}</p>
           {canGenerate && stage === "draft" && ["queued", "failed"].includes(state) && (
-            <button type="button" disabled={busy} onClick={() => void generate()}>
+            <button type="button" disabled={busy} onClick={generate}>
               {busy
                 ? "Preparing draft…"
                 : state === "failed"

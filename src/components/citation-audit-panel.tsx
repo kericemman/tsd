@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { CitationAudit } from "@/modules/newsroom/citation-audit";
 
 export function CitationAuditPanel({
@@ -11,27 +12,19 @@ export function CitationAuditPanel({
   initialReport: CitationAudit | null;
 }) {
   const [report, setReport] = useState(initialReport);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
 
-  async function run() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/stories/${storyId}/citation-audit`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
+  const run = () =>
+    void act(async () => {
+      const result = await send<{ report: CitationAudit }>(
+        `/api/newsroom/stories/${storyId}/citation-audit`,
+      );
       setReport(result.report);
-      setMessage("Audit saved for this revision. Findings remain advisory.");
-    } catch (error) {
-      setMessage(error instanceof Error ? `Audit failed: ${error.message}` : "Audit failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      const found = result.report.findings.length;
+      return found
+        ? `The check is done. ${found} to look at.`
+        : "The check is done. Nothing missing.";
+    });
 
   return (
     <section className="newsroom-panel" aria-label="Citation and evidence audit">
@@ -39,10 +32,9 @@ export function CitationAuditPanel({
       <p>
         Looks for missing or broken source links. It cannot tell you whether the facts are true.
       </p>
-      <button type="button" disabled={busy} onClick={() => void run()}>
-        {busy ? "Checking sources…" : report ? "Check again" : "Check now"}
+      <button type="button" disabled={busy} onClick={run}>
+        {report ? "Check again" : "Check now"}
       </button>
-      <p role="status">{message}</p>
       {report && (
         <div>
           <p>

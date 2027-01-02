@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function OpportunityForm() {
-  const [message, setMessage] = useState("");
-  async function submit(form: FormData) {
+  const { busy, act } = useAction();
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     const deadline = String(form.get("deadlineAt") ?? "");
     const deadlineAt = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(deadline)
       ? new Date(`${deadline}:00+03:00`).toISOString()
@@ -20,16 +22,13 @@ export function OpportunityForm() {
       funding: form.get("funding") || "Not stated",
       notes: form.get("notes") || "",
     };
-    const response = await fetch("/api/newsroom/opportunities", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    void act(async () => {
+      await send("/api/newsroom/opportunities", body);
+      return { text: "Saved. Check the official page, then mark it checked.", reload: true };
     });
-    if (response.ok) window.location.reload();
-    else setMessage("Could not save this opportunity. Check the deadline and official URL.");
   }
   return (
-    <form className="newsroom-fields newsroom-panel" action={submit}>
+    <form className="newsroom-fields newsroom-panel" onSubmit={submit}>
       <h2>Propose an opportunity</h2>
       <label>
         Title
@@ -75,25 +74,25 @@ export function OpportunityForm() {
         Notes
         <textarea name="notes" rows={3} />
       </label>
-      <button type="submit">Save proposal</button>
-      <p role="status">{message}</p>
+      <button type="submit" disabled={busy}>
+        Save proposal
+      </button>
     </form>
   );
 }
 
 export function VerifyOpportunity({ id }: { id: string }) {
-  const [message, setMessage] = useState("");
-  async function verify() {
-    const response = await fetch(`/api/newsroom/opportunities/${id}/verify`, { method: "POST" });
-    if (response.ok) window.location.reload();
-    else setMessage("Could not verify this opportunity. Check its deadline.");
-  }
+  const { busy, act } = useAction();
+  const verify = () =>
+    void act(async () => {
+      await send(`/api/newsroom/opportunities/${id}/verify`);
+      return { text: "The official page is marked as checked.", reload: true };
+    });
   return (
     <div>
-      <button type="button" onClick={() => void verify()}>
+      <button type="button" disabled={busy} onClick={verify}>
         Mark official page checked
       </button>
-      <p role="status">{message}</p>
     </div>
   );
 }

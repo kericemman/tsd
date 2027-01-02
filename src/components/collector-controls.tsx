@@ -1,42 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { CandidateRecord, SourceRecord } from "@/modules/collector/store";
 
-async function post(url: string, body: unknown) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error((await response.json()).code ?? "REQUEST_FAILED");
-  window.location.reload();
-}
-
 export function SourceControls({ source }: { source: SourceRecord }) {
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   return (
     <div>
       <button
         type="button"
+        disabled={busy}
         onClick={() =>
-          void post(`/api/newsroom/sources/${source.id}/status`, {
-            status: source.status === "active" ? "paused" : "active",
-          }).catch((error) => setMessage(error.message))
+          void act(async () => {
+            const status = source.status === "active" ? "paused" : "active";
+            await send(`/api/newsroom/sources/${source.id}/status`, { status });
+            return {
+              text: status === "active" ? "The source is on." : "The source is paused.",
+              reload: true,
+            };
+          })
         }
       >
         {source.status === "active" ? "Pause source" : "Activate source"}
       </button>
-      <p role="status">{message}</p>
     </div>
   );
 }
 
 export function SourceForm() {
-  const [message, setMessage] = useState("");
-  async function submit(form: FormData) {
-    try {
-      await post("/api/newsroom/sources", {
+  const { busy, act } = useAction();
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void act(async () => {
+      await send("/api/newsroom/sources", {
         name: form.get("name"),
         url: form.get("url"),
         homepage: form.get("homepage"),
@@ -50,12 +47,11 @@ export function SourceForm() {
         intervalMinutes: Number(form.get("intervalMinutes")),
         accessNotes: form.get("accessNotes") ?? "",
       });
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not add source");
-    }
+      return { text: "The source was saved. Turn it on when you are ready.", reload: true };
+    });
   }
   return (
-    <form className="newsroom-fields newsroom-panel" action={submit}>
+    <form className="newsroom-fields newsroom-panel" onSubmit={submit}>
       <h2>Propose a source</h2>
       <label>
         Name
@@ -110,8 +106,9 @@ export function SourceForm() {
         Access and robots notes
         <textarea name="accessNotes" rows={3} />
       </label>
-      <button type="submit">Save proposal</button>
-      <p role="status">{message}</p>
+      <button type="submit" disabled={busy}>
+        Save proposal
+      </button>
     </form>
   );
 }
@@ -123,75 +120,74 @@ export function CandidateControls({
   candidate: CandidateRecord;
   canReject: boolean;
 }) {
-  const [message, setMessage] = useState("");
-  const [classifying, setClassifying] = useState(false);
-  const action = (status: CandidateRecord["status"]) =>
-    void post(`/api/newsroom/candidates/${candidate.id}/status`, {
-      expectedStatus: candidate.status,
-      status,
-    }).catch((error) => setMessage(error.message));
-  const classify = async () => {
-    setClassifying(true);
-    setMessage("");
-    try {
-      await post(`/api/newsroom/candidates/${candidate.id}/classify`, {});
-    } catch (error) {
-      setMessage(
-        error instanceof Error && error.message === "AI_BUDGET_EXCEEDED"
-          ? "The daily AI limit has been reached."
-          : error instanceof Error && error.message === "AI_UNAVAILABLE"
-            ? "AI triage is unavailable right now."
-            : "AI triage failed.",
-      );
-      setClassifying(false);
-    }
-  };
+  const { busy, act } = useAction();
+  const change = (status: CandidateRecord["status"], text: string) =>
+    void act(async () => {
+      await send(`/api/newsroom/candidates/${candidate.id}/status`, {
+        expectedStatus: candidate.status,
+        status,
+      });
+      return { text, reload: true };
+    });
+  const classify = () =>
+    void act(async () => {
+      await send(`/api/newsroom/candidates/${candidate.id}/classify`, {});
+      return { text: "AI looked at this topic.", reload: true };
+    });
   return (
     <div className="newsroom-actions">
-      <button type="button" disabled={classifying} onClick={() => void classify()}>
-        {classifying ? "Classifying…" : "AI triage"}
+      <button type="button" disabled={busy} onClick={classify}>
+        AI triage
       </button>
       {candidate.status === "new" && (
-        <button type="button" onClick={() => action("triaged")}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => change("triaged", "Marked as reviewed.")}
+        >
           Triage
         </button>
       )}
       {["new", "triaged"].includes(candidate.status) && (
-        <button type="button" onClick={() => action("researching")}>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => change("researching", "Moved to research.")}
+        >
           Research
         </button>
       )}
       {canReject && ["new", "triaged", "researching"].includes(candidate.status) && (
         <>
-          <button type="button" onClick={() => action("ignored")}>
+          <button type="button" disabled={busy} onClick={() => change("ignored", "Ignored.")}>
             Ignore
           </button>
-          <button type="button" onClick={() => action("rejected")}>
+          <button type="button" disabled={busy} onClick={() => change("rejected", "Rejected.")}>
             Reject
           </button>
         </>
       )}
-      <p role="status">{message}</p>
     </div>
   );
 }
 
 export function ManualCandidateForm({ sources }: { sources: SourceRecord[] }) {
-  const [message, setMessage] = useState("");
-  async function submit(form: FormData) {
-    try {
-      await post("/api/newsroom/candidates/manual", {
+  const { busy, act } = useAction();
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    void act(async () => {
+      await send("/api/newsroom/candidates/manual", {
         sourceId: form.get("sourceId"),
         url: form.get("url"),
         title: form.get("title"),
       });
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not add lead");
-    }
+      return { text: "The topic was added.", reload: true };
+    });
   }
   if (!sources.length) return null;
   return (
-    <form className="newsroom-fields newsroom-panel" action={submit}>
+    <form className="newsroom-fields newsroom-panel" onSubmit={submit}>
       <h2>Add a manual lead</h2>
       <label>
         Approved source
@@ -211,8 +207,9 @@ export function ManualCandidateForm({ sources }: { sources: SourceRecord[] }) {
         Source headline
         <input name="title" required minLength={5} />
       </label>
-      <button type="submit">Add to incoming</button>
-      <p role="status">{message}</p>
+      <button type="submit" disabled={busy}>
+        Add to incoming
+      </button>
     </form>
   );
 }

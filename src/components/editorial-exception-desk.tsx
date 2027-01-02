@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { EditorialException, ExceptionGroup } from "@/modules/production/editorial-exceptions";
 import type { EditorialDecision } from "@/modules/production/editorial-decisions";
 
@@ -38,8 +39,7 @@ export function EditorialExceptionDesk({
   const [decisions, setDecisions] = useState<
     Record<string, Omit<EditorialDecision, "exceptionId">>
   >({});
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const blockers = issues.filter((item) => item.blocking);
   const warnings = issues.filter((item) => !item.blocking);
   const completeDecisions = warnings.every((issue) => {
@@ -54,23 +54,11 @@ export function EditorialExceptionDesk({
   ];
   const stale = Boolean(currentRevision && boundRevision && currentRevision !== boundRevision);
 
-  async function post(path: string, body: object) {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${jobId}/${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "The review could not be saved.");
-      setBusy(false);
-    }
-  }
+  const post = (path: string, body: object, text: string) =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${jobId}/${path}`, body);
+      return { text, reload: true };
+    });
 
   return (
     <section className="newsroom-panel exception-desk" aria-label="Editor exception desk">
@@ -104,9 +92,11 @@ export function EditorialExceptionDesk({
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => void post("editorial/prepare", {})}
+                onClick={() =>
+                  post("editorial/prepare", {}, "The story is ready for the owner to review.")
+                }
               >
-                {busy ? "Preparing…" : "Prepare for owner review"}
+                Prepare for owner review
               </button>
             </>
           ) : (
@@ -189,13 +179,21 @@ export function EditorialExceptionDesk({
         </p>
       )}
       {canSignOff && stale && (
-        <button type="button" disabled={busy} onClick={() => void post("story-revision", {})}>
-          {busy ? "Updating…" : `Use latest story version (${currentRevision})`}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => post("story-revision", {}, "The newest version is used now.")}
+        >
+          Use latest story version ({currentRevision})
         </button>
       )}
       {canRetry && (
-        <button type="button" disabled={busy} onClick={() => void post("editorial/retry", {})}>
-          {busy ? "Retrying…" : "Retry editor review"}
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => post("editorial/retry", {}, "The editor check has started again.")}
+        >
+          Retry editor review
         </button>
       )}
       {canSignOff && (
@@ -252,25 +250,24 @@ export function EditorialExceptionDesk({
               !completeDecisions
             }
             onClick={() =>
-              void post("editorial", {
-                note,
-                originalityChecked,
-                legalRiskChecked,
-                decisions: warnings.map((issue) => ({
-                  exceptionId: issue.id,
-                  ...decisions[issue.id],
-                })),
-              })
+              post(
+                "editorial",
+                {
+                  note,
+                  originalityChecked,
+                  legalRiskChecked,
+                  decisions: warnings.map((issue) => ({
+                    exceptionId: issue.id,
+                    ...decisions[issue.id],
+                  })),
+                },
+                "Signed off. The story is with the owner now.",
+              )
             }
           >
-            {busy ? "Saving…" : "Sign off for owner review"}
+            Sign off for owner review
           </button>
         </div>
-      )}
-      {message && (
-        <p role="alert" className="form-error">
-          {message}
-        </p>
       )}
     </section>
   );

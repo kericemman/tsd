@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { notify, send, useAction } from "@/components/newsroom-action";
+import { actionMessage } from "@/modules/newsroom/action-messages";
 import type { MediaAsset } from "@/modules/media/contracts";
 
 type ListedAsset = MediaAsset & { previewUrl: string };
@@ -44,166 +46,128 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
   const [visibility, setVisibility] = useState("");
   const [metadata, setMetadata] = useState(emptyMetadata);
   const [file, setFile] = useState<File | null>(null);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
+  const [loading, setLoading] = useState(true);
   const [progress, setProgress] = useState(0);
-  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [reviewNote, setReviewNote] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editMetadata, setEditMetadata] = useState<MetadataForm>(emptyMetadata);
   const uploadRequest = useRef<XMLHttpRequest | null>(null);
 
-  const load = useCallback(async () => {
-    const params = new URLSearchParams();
-    if (query.trim()) params.set("query", query.trim());
-    if (status) params.set("approvalStatus", status);
-    if (visibility) params.set("visibility", visibility);
-    const response = await fetch(`/api/newsroom/media?${params}`, { cache: "no-store" });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.code ?? "MEDIA_LIBRARY_UNAVAILABLE");
-    setAssets(result.assets as ListedAsset[]);
-  }, [query, status, visibility]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      const params = new URLSearchParams();
+      if (query.trim()) params.set("query", query.trim());
+      if (status) params.set("approvalStatus", status);
+      if (visibility) params.set("visibility", visibility);
+      try {
+        const response = await fetch(`/api/newsroom/media?${params}`, {
+          cache: "no-store",
+          signal,
+        });
+        const result = (await response.json().catch(() => ({}))) as {
+          assets?: ListedAsset[];
+          code?: string;
+        };
+        if (response.ok && result.assets) setAssets(result.assets);
+        else notify("error", actionMessage(result.code, response.status));
+      } catch {
+        if (signal?.aborted) return;
+        notify("error", "The pictures could not be loaded. Check your internet, then reload.");
+      }
+      setLoading(false);
+    },
+    [query, status, visibility],
+  );
 
   useEffect(() => {
-    let active = true;
-    void fetch(
-      `/api/newsroom/media?${new URLSearchParams({ ...(status ? { approvalStatus: status } : {}), ...(visibility ? { visibility } : {}), ...(query.trim() ? { query: query.trim() } : {}) })}`,
-      { cache: "no-store" },
-    )
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.code ?? "MEDIA_LIBRARY_UNAVAILABLE");
-        if (active) setAssets(result.assets as ListedAsset[]);
-      })
-      .catch((error: unknown) => {
-        if (active)
-          setMessage(error instanceof Error ? error.message : "Media library unavailable.");
-      });
+    const search = new AbortController();
+    // A short wait, so that typing a word does not search for every letter.
+    const timer = window.setTimeout(() => void load(search.signal), 250);
     return () => {
-      active = false;
+      window.clearTimeout(timer);
+      search.abort();
     };
-  }, [query, status, visibility]);
+  }, [load]);
 
-  async function upload() {
-    if (!file || busy) return;
-    setBusy(true);
-    setProgress(0);
-    setMessage("Preparing secure upload…");
-    const data = new FormData();
-    data.append("file", file);
-    data.append("alt", metadata.alt);
-    data.append("caption", metadata.caption);
-    data.append("sourceUrl", metadata.sourceUrl);
-    data.append("creator", metadata.creator);
-    data.append("copyrightOwner", metadata.copyrightOwner);
-    data.append("credit", metadata.credit);
-    data.append("licence", metadata.licence);
-    data.append("usageRestrictions", metadata.usageRestrictions);
-    if (storyId) data.append("storyId", storyId);
-
-    const xhr = new XMLHttpRequest();
-    uploadRequest.current = xhr;
-    xhr.open("POST", "/api/newsroom/media");
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
-    };
-    xhr.onload = () => {
-      const result = (() => {
-        try {
-          return JSON.parse(xhr.responseText) as { code?: string };
-        } catch {
-          return {};
-        }
-      })();
-      if (xhr.status < 200 || xhr.status >= 300) {
-        setMessage(result.code ?? `Upload failed (${xhr.status}).`);
-      } else {
-        setFile(null);
-        setMetadata(emptyMetadata);
-        setMessage("Upload complete. It stays private until you confirm we may use it.");
-        void load();
+  function upload() {
+    if (!file) return;
+    void act(async () => {
+      setProgress(0);
+      const data = new FormData();
+      data.append("file", file);
+      for (const [key, value] of Object.entries(metadata)) data.append(key, value);
+      if (storyId) data.append("storyId", storyId);
+      // Only this older kind of request can report how much of the file was sent.
+      const xhr = new XMLHttpRequest();
+      uploadRequest.current = xhr;
+      setUploading(true);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          xhr.open("POST", "/api/newsroom/media");
+          xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable) setProgress(Math.round((event.loaded / event.total) * 100));
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) return resolve();
+            let code: string | undefined;
+            try {
+              code = (JSON.parse(xhr.responseText) as { code?: string }).code;
+            } catch {
+              // No usable answer; the status is explained instead.
+            }
+            reject(new Error(actionMessage(code, xhr.status)));
+          };
+          xhr.onerror = () =>
+            reject(new Error("The upload was cut off. Check your internet and try again."));
+          xhr.onabort = () => reject(new Error("You stopped the upload."));
+          xhr.send(data);
+        });
+      } finally {
+        uploadRequest.current = null;
+        setUploading(false);
       }
-      uploadRequest.current = null;
-      setBusy(false);
-    };
-    xhr.onerror = () => {
-      setMessage("Upload interrupted. Retry when the connection is available.");
-      uploadRequest.current = null;
-      setBusy(false);
-    };
-    xhr.onabort = () => {
-      setMessage("Upload cancelled. If it reached storage, it remains private until reviewed.");
-      uploadRequest.current = null;
-      setBusy(false);
-    };
-    xhr.send(data);
+      setFile(null);
+      setMetadata(emptyMetadata);
+      await load();
+      return "Uploaded. It stays private until you confirm we may use it.";
+    });
   }
 
-  async function review(asset: ListedAsset, approved: boolean) {
+  function review(asset: ListedAsset, approved: boolean) {
     if (!reviewNote.trim()) {
-      setMessage("First write what you checked.");
+      notify("error", "First write what you checked.");
       return;
     }
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/media/${asset.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "review", approved, note: reviewNote }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? "MEDIA_REVIEW_FAILED");
+    void act(async () => {
+      await send(`/api/newsroom/media/${asset.id}`, { type: "review", approved, note: reviewNote });
       setReviewNote("");
-      setMessage(
-        approved
-          ? "Saved. Readers see it only when its story is published."
-          : "Rejected. It stays private.",
+      await load();
+      return approved
+        ? "Saved. Readers see it only when its story is published."
+        : "Rejected. It stays private.";
+    });
+  }
+
+  const saveDetails = (asset: ListedAsset) =>
+    void act(async () => {
+      await send(
+        `/api/newsroom/media/${asset.id}`,
+        { type: "details", ...editMetadata },
+        { method: "PATCH" },
       );
-      await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Media review failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function saveDetails(asset: ListedAsset) {
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/media/${asset.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "details", ...editMetadata }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? "MEDIA_UPDATE_FAILED");
       setEditingId(null);
-      setMessage("Media details saved. Any previous approval was reset for review.");
       await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Media update failed.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      return "Saved. Confirm again that we may use this picture.";
+    });
 
-  async function archive(asset: ListedAsset) {
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/media/${asset.id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "archive" }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? "MEDIA_ARCHIVE_FAILED");
-      setMessage("Archived. The file is kept.");
+  const archive = (asset: ListedAsset) =>
+    void act(async () => {
+      await send(`/api/newsroom/media/${asset.id}`, { type: "archive" });
       await load();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not archive this asset.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      return "Archived. The file is kept.";
+    });
 
   const input = (key: keyof MetadataForm, label: string, type = "text") => (
     <label>
@@ -254,15 +218,15 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
             />
           </label>
           <div className="newsroom-media-upload-actions newsroom-media-wide">
-            <button type="button" disabled={!file || busy} onClick={() => void upload()}>
-              {busy ? `Uploading ${progress}%` : "Upload"}
+            <button type="button" disabled={!file || busy} onClick={upload}>
+              {uploading ? `Uploading ${progress}%` : "Upload"}
             </button>
-            {busy && (
+            {uploading && (
               <button type="button" onClick={() => uploadRequest.current?.abort()}>
                 Cancel upload
               </button>
             )}
-            {busy && <progress max={100} value={progress} aria-label="Upload progress" />}
+            {uploading && <progress max={100} value={progress} aria-label="Upload progress" />}
           </div>
         </div>
       </details>
@@ -348,7 +312,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
                 >
                   Edit details
                 </button>
-                <button type="button" disabled={busy} onClick={() => void archive(asset)}>
+                <button type="button" disabled={busy} onClick={() => archive(asset)}>
                   Archive
                 </button>
               </div>
@@ -374,7 +338,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
                       />
                     </label>
                   ))}
-                  <button type="button" disabled={busy} onClick={() => void saveDetails(asset)}>
+                  <button type="button" disabled={busy} onClick={() => saveDetails(asset)}>
                     Save details
                   </button>
                 </div>
@@ -389,10 +353,10 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
                       placeholder="For example: free to use, photo by the company"
                     />
                   </label>
-                  <button type="button" disabled={busy} onClick={() => void review(asset, true)}>
+                  <button type="button" disabled={busy} onClick={() => review(asset, true)}>
                     We may use it
                   </button>
-                  <button type="button" disabled={busy} onClick={() => void review(asset, false)}>
+                  <button type="button" disabled={busy} onClick={() => review(asset, false)}>
                     Reject
                   </button>
                 </div>
@@ -400,11 +364,10 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
             </div>
           </article>
         ))}
-        {!assets.length && <p className="desk-empty">No pictures found.</p>}
+        {!assets.length && (
+          <p className="desk-empty">{loading ? "Loading pictures…" : "No pictures found."}</p>
+        )}
       </div>
-      <p className="newsroom-media-message" aria-live="polite">
-        {message}
-      </p>
     </section>
   );
 }

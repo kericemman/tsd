@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { send, useAction } from "@/components/newsroom-action";
 import type { AutomationSettingsAudit } from "@/modules/automation/settings";
 import type { AutomationSettingsRecord } from "@/modules/automation/settings";
 
@@ -26,54 +26,32 @@ export function AutomationSettingsForm({
   initial: AutomationSettingsRecord;
   changes: AutomationSettingsAudit[];
 }) {
-  const router = useRouter();
   const [saved, setSaved] = useState(initial);
   const [values, setValues] = useState<FormValues>(() => valuesFrom(initial));
   const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy: pending, act } = useAction({ refresh: true });
   const dirty = JSON.stringify(values) !== JSON.stringify(valuesFrom(saved));
   const set = <K extends keyof FormValues>(key: K, value: FormValues[K]) =>
     setValues((current) => ({ ...current, [key]: value }));
 
-  async function save(event: React.FormEvent<HTMLFormElement>) {
+  function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPending(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/newsroom/automation", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedVersion: saved.version, reason, values }),
-      });
-      const result = (await response.json()) as {
-        settings?: AutomationSettingsRecord;
-        code?: string;
-      };
-      if (!response.ok || !result.settings)
-        throw new Error(
-          result.code === "VERSION_CONFLICT"
-            ? "Another administrator changed these settings. Reload to review the latest version."
-            : result.code === "INVALID_SETTINGS"
-              ? "One or more values are outside the allowed range. Review the fields and try again."
-              : "Could not save automation settings. Try again.",
-        );
-      setSaved(result.settings);
-      setValues(valuesFrom(result.settings));
+    void act(async () => {
+      const { settings } = await send<{ settings: AutomationSettingsRecord }>(
+        "/api/newsroom/automation",
+        { expectedVersion: saved.version, reason, values },
+        { method: "PATCH" },
+      );
+      setSaved(settings);
+      setValues(valuesFrom(settings));
       setReason("");
-      setMessage("Settings saved and recorded in the change history.");
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not save automation settings.");
-    } finally {
-      setPending(false);
-    }
+      return "The settings are saved.";
+    });
   }
 
   function cancel() {
     setValues(valuesFrom(saved));
     setReason("");
-    setMessage("");
   }
 
   return (
@@ -398,12 +376,9 @@ export function AutomationSettingsForm({
               className="nr-button nr-button-primary"
               disabled={!dirty || pending || reason.trim().length < 8}
             >
-              {pending ? "Saving…" : "Save"}
+              Save
             </button>
           </div>
-          <p className="automation-message" role="status">
-            {message}
-          </p>
         </section>
       </form>
 

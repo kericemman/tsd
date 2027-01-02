@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function SubmissionActions({
   id,
@@ -10,27 +11,23 @@ export function SubmissionActions({
   status: "new" | "reviewing" | "accepted" | "rejected";
 }) {
   const [reason, setReason] = useState("");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  async function change(next: "reviewing" | "accepted" | "rejected") {
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/submissions/${id}/status`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ expectedStatus: status, status: next, reason }),
+  const { busy, act } = useAction();
+  const change = (next: "reviewing" | "accepted" | "rejected") =>
+    void act(async () => {
+      await send(`/api/newsroom/submissions/${id}/status`, {
+        expectedStatus: status,
+        status: next,
+        reason,
       });
-      if (!response.ok) {
-        setMessage("Could not update this submission. Refresh and try again.");
-        return;
-      }
-      window.location.reload();
-    } catch {
-      setMessage("Network error. Try again.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      return {
+        text: {
+          reviewing: "You are reviewing this tip.",
+          accepted: "The tip was accepted.",
+          rejected: "The tip was rejected.",
+        }[next],
+        reload: true,
+      };
+    });
   return (
     <div className="newsroom-submission-actions">
       <label>
@@ -43,25 +40,21 @@ export function SubmissionActions({
       </label>
       <div className="newsroom-actions">
         {status === "new" && (
-          <button disabled={busy} onClick={() => void change("reviewing")}>
+          <button disabled={busy} onClick={() => change("reviewing")}>
             Start review
           </button>
         )}
         {status === "reviewing" && (
           <>
-            <button disabled={busy} onClick={() => void change("accepted")}>
+            <button disabled={busy} onClick={() => change("accepted")}>
               Accept lead
             </button>
-            <button
-              disabled={busy || reason.trim().length < 5}
-              onClick={() => void change("rejected")}
-            >
+            <button disabled={busy || reason.trim().length < 5} onClick={() => change("rejected")}>
               Reject with reason
             </button>
           </>
         )}
       </div>
-      <p role="status">{message}</p>
     </div>
   );
 }

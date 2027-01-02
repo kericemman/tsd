@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function ProductionControlPanel({
   productionId,
@@ -38,132 +39,48 @@ export function ProductionControlPanel({
   const [pausedStages, setPausedStages] = useState(initialPausedStages);
   const [cancellationRequested, setCancellationRequested] = useState(initialCancellationRequested);
   const [reason, setReason] = useState(initialReason ?? "");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
 
-  async function toggle() {
-    if (!canControl || busy) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/control`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ paused: !paused, reason }),
-      });
-      const result = (await response.json()) as { paused?: boolean; code?: string };
-      if (!response.ok || typeof result.paused !== "boolean")
-        throw new Error(result.code ?? "Update failed");
+  const control = `/api/newsroom/production/${productionId}/control`;
+  const toggle = () =>
+    void act(async () => {
+      const result = await send<{ paused: boolean }>(control, { paused: !paused, reason });
       setPaused(result.paused);
-      setMessage(
-        result.paused
-          ? "Production paused."
-          : "Production resumed. New work will still check current safeguards.",
-      );
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update production control.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function toggleStage() {
-    if (!canControl || busy) return;
-    setBusy(true);
-    setMessage("");
-    const nextPaused = !pausedStages.includes(currentStage);
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/control`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: currentStage, paused: nextPaused, reason }),
+      return result.paused ? "This story is paused." : "This story continues.";
+    });
+  const toggleStage = () =>
+    void act(async () => {
+      const nextPaused = !pausedStages.includes(currentStage);
+      const result = await send<{ pausedStages: string[] }>(control, {
+        stage: currentStage,
+        paused: nextPaused,
+        reason,
       });
-      const result = (await response.json()) as { pausedStages?: string[]; code?: string };
-      if (!response.ok || !Array.isArray(result.pausedStages))
-        throw new Error(result.code ?? "Update failed");
       setPausedStages(result.pausedStages);
-      setMessage(nextPaused ? "Current stage paused." : "Current stage resumed.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update stage control.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function requestCancellation() {
-    if (!canControl || busy || cancellationRequested) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note: reason }),
-      });
-      const result = (await response.json()) as {
-        cancellationRequest?: { status?: string };
-        code?: string;
-      };
-      if (!response.ok || result.cancellationRequest?.status !== "requested")
-        throw new Error(result.code ?? "Cancellation request failed");
+      return nextPaused ? "This step is paused." : "This step continues.";
+    });
+  const requestCancellation = () =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${productionId}/cancel`, { note: reason });
       setCancellationRequested(true);
-      setMessage("Cancellation requested. A running provider operation may need review.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not request cancellation.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function acknowledgeCancellation() {
-    if (!canControl || busy || !cancellationRequested) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ acknowledge: true }),
-      });
-      const result = (await response.json()) as { state?: string; code?: string };
-      if (!response.ok || result.state !== "cancelled")
-        throw new Error(result.code ?? "Cancellation could not be acknowledged");
-      setCancellationRequested(false);
-      setMessage("Cancellation acknowledged. The workflow is stopped.");
-      window.location.reload();
-    } catch (error) {
-      setMessage(
-        error instanceof Error ? error.message : "Cancellation could not be acknowledged.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function setPauseOverride(operation: "grant_pause_override" | "revoke_pause_override") {
-    if (!canGrantPauseOverride || busy || reason.trim().length < 8) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/control`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ operation, reason }),
-      });
-      const result = (await response.json()) as { automationOverride?: unknown; code?: string };
-      if (!response.ok) throw new Error(result.code ?? "Pause override update failed");
-      setMessage(
-        operation === "grant_pause_override"
-          ? "Single-story override granted. Global automation remains paused."
-          : "Single-story override revoked.",
-      );
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update the pause override.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      return "Stop requested. Press Confirm stop to finish.";
+    });
+  const acknowledgeCancellation = () =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${productionId}/cancel`, { acknowledge: true });
+      return { text: "This story is stopped.", reload: true };
+    });
+  const setPauseOverride = (operation: "grant_pause_override" | "revoke_pause_override") =>
+    void act(async () => {
+      await send(control, { operation, reason });
+      return {
+        text:
+          operation === "grant_pause_override"
+            ? "This story may continue. Everything else stays paused."
+            : "The permission was taken back.",
+        reload: true,
+      };
+    });
 
   return (
     <section className="production-control-panel" aria-labelledby="production-control-title">
@@ -195,7 +112,7 @@ export function ProductionControlPanel({
             />
           </label>
           <button type="button" onClick={toggle} disabled={busy || reason.trim().length < 8}>
-            {busy ? "Saving…" : paused ? "Continue story" : "Pause story"}
+            {paused ? "Continue story" : "Pause story"}
           </button>
           <button type="button" onClick={toggleStage} disabled={busy || reason.trim().length < 8}>
             {pausedStages.includes(currentStage) ? "Continue this step" : "Pause this step"}
@@ -245,7 +162,7 @@ export function ProductionControlPanel({
                     onClick={() => setPauseOverride("grant_pause_override")}
                     disabled={busy || reason.trim().length < 8}
                   >
-                    {busy ? "Saving…" : "Allow this story to run"}
+                    Allow this story to run
                   </button>
                 </>
               ) : (
@@ -253,7 +170,6 @@ export function ProductionControlPanel({
               )}
             </div>
           )}
-          {message && <p role="status">{message}</p>}
         </div>
       )}
     </section>

@@ -7,7 +7,8 @@ The short route from trending news to a published story and a daily email. The o
 3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
 4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. It also writes the closing section "How well confirmed is this?", which readers and the owner both see. Code also flags figures that no source contains.
 5. **Pictures and video.** OpenAI makes a cover illustration. Readers see "Illustration"; the newsroom keeps the record that it is AI-made. A YouTube video embedded in a source can be embedded in the story. A source's own picture is added only when the owner ticks that they have permission.
-6. **Approve.** Nothing is public until the owner presses Publish.
+6. **Approve.** Each approval is saved for the version that was read, so an edited story waits again.
+   Nothing is public until the owner presses Publish.
 7. **Email.** "Publish and send email" queues one email to confirmed subscribers. Each person gets it at most once.
 
 ## Limits

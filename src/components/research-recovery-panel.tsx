@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type {
   ResearchRecoveryAuthorization,
   ResearchRecoveryEvent,
@@ -22,45 +22,27 @@ export function ResearchRecoveryPanel({
   eligible: boolean;
   eligibilityReason: string;
 }) {
-  const router = useRouter();
   const [reason, setReason] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction({ refresh: true });
   const active = authorization && ["authorized", "queued"].includes(authorization.status);
 
-  async function submit(action: "authorize" | "execute" | "revoke") {
-    if (busy) return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${productionId}/recovery`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          action === "authorize"
-            ? { action, reason }
-            : action === "revoke"
-              ? { action, authorizationId: authorization?.id, reason }
-              : { action, authorizationId: authorization?.id },
-        ),
-      });
-      const payload = (await response.json()) as { code?: string; ok?: boolean };
-      if (!response.ok || !payload.ok) throw new Error(payload.code ?? "Recovery action failed");
-      setReason("");
-      setMessage(
+  const submit = (action: "authorize" | "execute" | "revoke") =>
+    void act(async () => {
+      await send(
+        `/api/newsroom/production/${productionId}/recovery`,
         action === "authorize"
-          ? "One-use authorization recorded. No provider request was sent."
-          : action === "execute"
-            ? "The authorized research attempt was queued."
-            : "Authorization revoked.",
+          ? { action, reason }
+          : action === "revoke"
+            ? { action, authorizationId: authorization?.id, reason }
+            : { action, authorizationId: authorization?.id },
       );
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not complete recovery action.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      setReason("");
+      return {
+        authorize: "One more try is allowed. Nothing was sent to the AI yet.",
+        execute: "The extra research try has started.",
+        revoke: "The permission was taken back.",
+      }[action];
+    });
 
   return (
     <section className="production-execution-history" aria-labelledby="research-recovery-title">
@@ -122,13 +104,13 @@ export function ResearchRecoveryPanel({
             <button
               type="button"
               disabled={busy || !eligible || reason.trim().length < 12}
-              onClick={() => void submit("authorize")}
+              onClick={() => submit("authorize")}
             >
-              {busy ? "Working…" : "Authorize one attempt"}
+              Authorize one attempt
             </button>
           )}
           {authorization?.status === "authorized" && (
-            <button type="button" disabled={busy} onClick={() => void submit("execute")}>
+            <button type="button" disabled={busy} onClick={() => submit("execute")}>
               Queue authorized research
             </button>
           )}
@@ -136,14 +118,13 @@ export function ResearchRecoveryPanel({
             <button
               type="button"
               disabled={busy || reason.trim().length < 12}
-              onClick={() => void submit("revoke")}
+              onClick={() => submit("revoke")}
             >
               Revoke authorization
             </button>
           )}
         </div>
       )}
-      {message && <p role="status">{message}</p>}
       <details>
         <summary>Recovery audit timeline ({events.length})</summary>
         <ol>

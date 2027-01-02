@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function CitationHandoffPanel({
   jobId,
@@ -22,27 +23,17 @@ export function CitationHandoffPanel({
 }) {
   const [note, setNote] = useState("Reviewed the article against the recorded source passages.");
   const [confirmed, setConfirmed] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const ready = Boolean(auditId) && blockingCount === 0;
 
-  async function handoff() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${jobId}/citation`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ note, sourceReviewConfirmed: confirmed }),
+  const handoff = () =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${jobId}/citation`, {
+        note,
+        sourceReviewConfirmed: confirmed,
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? `HTTP ${response.status}`);
-      window.location.reload();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not complete citation review.");
-      setBusy(false);
-    }
-  }
+      return { text: "The source check is saved.", reload: true };
+    });
 
   return (
     <section className="newsroom-panel citation-handoff-panel" aria-label="Citation handoff">
@@ -95,11 +86,10 @@ export function CitationHandoffPanel({
           <button
             type="button"
             disabled={busy || !confirmed || note.trim().length < 10}
-            onClick={() => void handoff()}
+            onClick={handoff}
           >
-            {busy ? "Saving review…" : "Confirm source review and continue"}
+            Confirm source review and continue
           </button>
-          {message && <p role="alert">{message}</p>}
         </div>
       )}
     </section>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { AutomationSettingsRecord } from "@/modules/automation/settings";
 
 type LiveJob = {
@@ -34,19 +35,10 @@ const runProblems: Record<string, string> = {
     "The job queue is not responding. Check that Redis and the worker are running.",
 };
 
-async function runProblem(response: Response): Promise<string> {
-  const code = await response
-    .json()
-    .then((body: { code?: string }) => body.code ?? "")
-    .catch(() => "");
-  return runProblems[code] ?? "Stories could not be checked just now. Try again shortly.";
-}
-
 export function AutomationRunConsole({ initial }: { initial: AutomationSettingsRecord }) {
   const router = useRouter();
   const [settings, setSettings] = useState(initial);
-  const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy: pending, act } = useAction({ refresh: true });
   const [connected, setConnected] = useState(true);
   const [live, setLive] = useState<LiveStatus | null>(null);
 
@@ -76,29 +68,18 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
   }, [router]);
 
   const running = settings.automationEnabled && !settings.globalPaused;
-  async function runNow() {
-    setPending(true);
-    setMessage("");
-    try {
-      const response = await fetch("/api/newsroom/automation/run", { method: "POST" });
-      if (!response.ok) throw new Error(await runProblem(response));
-      setMessage("Checking topics now. Follow it in Stories in preparation.");
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not start the check.");
-    } finally {
-      setPending(false);
-    }
-  }
-  async function toggle() {
-    setPending(true);
-    setMessage("");
-    try {
+  const check = () => send("/api/newsroom/automation/run", undefined, { problems: runProblems });
+  const runNow = () =>
+    void act(async () => {
+      await check();
+      return "Checking topics now. Follow it in Stories in preparation.";
+    });
+  const toggle = () =>
+    void act(async () => {
       const { id: _id, version, updatedAt: _at, updatedBy: _by, ...values } = settings;
-      const response = await fetch("/api/newsroom/automation", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const data = await send<{ settings: AutomationSettingsRecord }>(
+        "/api/newsroom/automation",
+        {
           expectedVersion: version,
           reason: running
             ? "Owner paused automation from dashboard."
@@ -115,33 +96,21 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
                   automaticProductionJobCreationEnabled: true,
                 }),
           },
-        }),
-      });
-      const data = await response.json();
-      if (!response.ok || !data.settings)
-        throw new Error(
-          data.code === "VERSION_CONFLICT"
-            ? "Settings changed elsewhere. Refresh and try again."
-            : "Could not update automation. Check the automation settings.",
-        );
+        },
+        { method: "PATCH" },
+      );
       setSettings(data.settings);
-      if (running) {
-        setMessage("Automation paused.");
-      } else {
-        const run = await fetch("/api/newsroom/automation/run", { method: "POST" });
-        setMessage(
-          run.ok
-            ? "Automation is on and checking topics now."
-            : `Automation is on. ${await runProblem(run)}`,
-        );
+      if (running) return "Automation is paused.";
+      try {
+        await check();
+      } catch (error) {
+        return {
+          tone: "error",
+          text: `Automation is on, but it could not check topics yet. ${(error as Error).message}`,
+        };
       }
-      router.refresh();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not update automation.");
-    } finally {
-      setPending(false);
-    }
-  }
+      return "Automation is on and checking topics now.";
+    });
   return (
     <section className="automation-live" aria-label="Live automation monitor">
       <div className="automation-live-head">
@@ -156,9 +125,9 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
           type="button"
           className="nr-button nr-button-primary"
           disabled={pending || !connected}
-          onClick={() => void toggle()}
+          onClick={toggle}
         >
-          {pending ? "Updating…" : running ? "Pause automation" : "Start automation"}
+          {running ? "Pause automation" : "Start automation"}
         </button>
       </div>
       <div className="automation-live-metrics">
@@ -193,7 +162,7 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
           type="button"
           className="nr-button nr-button-primary"
           disabled={pending || !connected}
-          onClick={() => void runNow()}
+          onClick={runNow}
         >
           Check topics now
         </button>
@@ -230,10 +199,9 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
         )}
       </div>
       <p role="status" aria-live="polite" className="automation-live-caption">
-        {message ||
-          (!connected
-            ? "Connection lost. Refresh to reconnect."
-            : "This page updates by itself. The background worker must be running.")}
+        {connected
+          ? "This page updates by itself. The background worker must be running."
+          : "Connection lost. Reload the page to connect again."}
       </p>
     </section>
   );

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
+import { notify, send, useAction } from "@/components/newsroom-action";
 import { TsdMediaImage } from "./tsd-media-image";
 import { TsdYoutube } from "./tsd-youtube";
 import { categories } from "@/modules/publication/categories";
@@ -62,8 +63,9 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
   const [slugCustomized, setSlugCustomized] = useState(Boolean(story));
   const [revision, setRevision] = useState(story?.revision ?? 0);
   const [status, setStatus] = useState(story?.status ?? "draft");
-  const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const { busy: acting, act } = useAction();
+  const busy = saving || acting;
   const [sourcePublisher, setSourcePublisher] = useState("");
   const [sourceTitle, setSourceTitle] = useState("");
   const [sourceUrl, setSourceUrl] = useState("");
@@ -75,6 +77,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
   const [reviewLink, setReviewLink] = useState("");
   const inFlight = useRef(false);
   const revisionRef = useRef(revision);
+  const newId = useRef("");
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialInput(story)));
   const hasUnsavedChanges = JSON.stringify(form) !== savedSnapshot;
   const canWrite =
@@ -125,50 +128,41 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
       slug: slugCustomized ? previous.slug : slugFromHeadline(headline),
     }));
   }
-  async function save(input = form): Promise<number | null> {
-    if (inFlight.current) return null;
+  /** Saves and returns the new version. The caller tells the person when it does not work. */
+  async function save(input = form): Promise<number> {
+    if (inFlight.current)
+      throw new Error("A save is still running. Wait a moment, then try again.");
     const snapshot = JSON.stringify(input);
-    if (story && snapshot === savedSnapshot) {
-      setMessage("All changes saved.");
-      return revisionRef.current;
-    }
+    if (story && snapshot === savedSnapshot) return revisionRef.current;
     inFlight.current = true;
-    setBusy(true);
-    setMessage("Saving…");
+    setSaving(true);
     try {
-      const response = await fetch(
+      const result = await send<{ story: StoryRecord }>(
         story ? `/api/newsroom/stories/${story.id}` : "/api/newsroom/stories",
-        {
-          method: story ? "PUT" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(story ? { expectedRevision: revisionRef.current, input } : input),
-        },
+        story ? { expectedRevision: revisionRef.current, input } : input,
+        { method: story ? "PUT" : "POST" },
       );
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(
-          response.status === 409
-            ? "This story changed in another session. Reload before editing again."
-            : result.code === "INVALID_INPUT"
-              ? `Check required fields and editor content. ${result.issues?.[0]?.message ?? ""}`
-              : `Save failed: ${result.code ?? response.status}`,
-        );
-        return null;
-      }
-      revisionRef.current = result.story.revision;
-      setRevision(result.story.revision);
+      moved(result.story);
       setSavedSnapshot(snapshot);
-      setMessage("All changes saved.");
-      if (!story) window.location.assign(`/newsroom/story/${result.story.id}`);
+      if (!story) newId.current = result.story.id;
       return result.story.revision;
-    } catch {
-      setMessage("Save failed. Your draft remains in this browser; try again.");
-      return null;
     } finally {
       inFlight.current = false;
-      setBusy(false);
+      setSaving(false);
     }
   }
+  function moved(next: StoryRecord) {
+    revisionRef.current = next.revision;
+    setRevision(next.revision);
+    setStatus(next.status);
+  }
+  const saveNow = () =>
+    void act(async () => {
+      await save();
+      return story
+        ? "Your changes are saved."
+        : { text: "The draft is saved.", go: `/newsroom/story/${newId.current}` };
+    });
 
   useEffect(() => {
     if (
@@ -178,146 +172,81 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
     )
       return;
     const timer = window.setTimeout(() => {
-      void save(form);
+      // Saving by itself stays quiet when it works; the line at the top shows it.
+      save(form).catch((error: Error) =>
+        notify("error", `Not saved yet. ${error.message} Your text is still on this page.`),
+      );
     }, 2500);
     return () => window.clearTimeout(timer);
     // Autosave follows the current form snapshot; save itself is intentionally not a dependency.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [form, story?.id, status, savedSnapshot]);
 
-  async function transition(to: string) {
-    if (!story) return;
-    if (inFlight.current) {
-      setMessage("A save is in progress. Wait for it to finish, then choose the action again.");
-      return;
-    }
-    const savedRevision = ["draft", "researching", "editorial_review", "ready_for_review"].includes(
-      status,
-    )
-      ? await save()
-      : revisionRef.current;
-    if (!savedRevision) return;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/stories/${story.id}/transition`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          expectedRevision: savedRevision,
-          to,
-          reason: reason.trim() || undefined,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(
-          `This step is blocked (${result.code ?? response.status}). Fix the points under “Before publishing”, then try again.`,
-        );
-        return;
-      }
-      revisionRef.current = result.story.revision;
-      setRevision(result.story.revision);
-      setStatus(result.story.status);
-      setMessage(
-        `Done. This story is now: ${statusLabels[result.story.status as StoryRecord["status"]]}.`,
+  const transition = (to: string) =>
+    void act(async () => {
+      const expectedRevision = [
+        "draft",
+        "researching",
+        "editorial_review",
+        "ready_for_review",
+      ].includes(status)
+        ? await save()
+        : revisionRef.current;
+      const result = await send<{ story: StoryRecord }>(
+        `/api/newsroom/stories/${story!.id}/transition`,
+        { expectedRevision, to, reason: reason.trim() || undefined },
+        {
+          problems: {
+            QUALITY_GATE: "Fix the points under “Before publishing” first, then try again.",
+          },
+        },
       );
-    } catch {
-      setMessage("Transition failed. Refresh the story status before retrying.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      moved(result.story);
+      return result.story.status === "published"
+        ? "The story is published. Readers can see it now."
+        : `This story is now: ${statusLabels[result.story.status]}.`;
+    });
 
-  async function schedule() {
-    if (!story || actorRole !== "super_admin" || status !== "approved" || !scheduleLocal) return;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/stories/${story.id}/schedule`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+  const schedule = () =>
+    void act(async () => {
+      const result = await send<{ story: StoryRecord }>(
+        `/api/newsroom/stories/${story!.id}/schedule`,
+        {
           expectedRevision: revisionRef.current,
           scheduledAt: new Date(scheduleLocal).toISOString(),
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(`Scheduling blocked: ${result.code ?? response.status}`);
-        return;
-      }
-      revisionRef.current = result.story.revision;
-      setRevision(result.story.revision);
-      setStatus(result.story.status);
-      setMessage("Scheduled for manual owner publication after the selected time.");
-    } catch {
-      setMessage("Scheduling failed. Verify the date and retry.");
-    } finally {
-      setBusy(false);
-    }
-  }
+        },
+      );
+      moved(result.story);
+      return "The time is saved. You still press Publish yourself when it comes.";
+    });
 
-  async function createReviewLink() {
-    if (!story || status !== "ready_for_review") return;
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/stories/${story.id}/review-link`, {
-        method: "POST",
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(`Review link unavailable: ${result.code ?? response.status}`);
-        return;
-      }
+  const createReviewLink = () =>
+    void act(async () => {
+      const result = await send<{ url: string }>(
+        `/api/newsroom/stories/${story!.id}/review-link`,
+        undefined,
+        { problems: { REVIEW_LINK_UNAVAILABLE: "Private links are not set up on the server." } },
+      );
       setReviewLink(result.url);
-      setMessage("One-time owner review link created. It expires in 30 minutes.");
-    } catch {
-      setMessage("Could not create the review link.");
-    } finally {
-      setBusy(false);
-    }
-  }
+      return "The link is ready. It works once, for 30 minutes.";
+    });
 
-  async function publishCorrection() {
-    if (
-      !story ||
-      !["published", "updated"].includes(status) ||
-      actorRole !== "super_admin" ||
-      inFlight.current
-    )
-      return;
+  function publishCorrection() {
     if (reason.trim().length < 10) {
-      setMessage("Describe the correction in at least 10 characters.");
+      notify("error", "Say what you corrected, in at least 10 letters.");
       return;
     }
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/newsroom/stories/${story.id}/correction`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          expectedRevision: revisionRef.current,
-          input: form,
-          note: reason.trim(),
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        setMessage(`Correction blocked: ${result.code ?? response.status}`);
-        return;
-      }
-      revisionRef.current = result.story.revision;
-      setRevision(result.story.revision);
-      setStatus(result.story.status);
-      setMessage("Correction published with a visible notice and preserved history.");
+    void act(async () => {
+      const snapshot = JSON.stringify(form);
+      const result = await send<{ story: StoryRecord }>(
+        `/api/newsroom/stories/${story!.id}/correction`,
+        { expectedRevision: revisionRef.current, input: form, note: reason.trim() },
+      );
+      moved(result.story);
+      setSavedSnapshot(snapshot);
       setReason("");
-    } catch {
-      setMessage("Correction failed. Your edits remain in this browser.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
+      return "The correction is published. Readers see your note.";
+    });
   }
 
   const qualityIssues = story ? checkStoryQuality({ ...story, ...form }) : [];
@@ -374,15 +303,12 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
             type="button"
             className={story ? "nr-button" : "nr-button nr-button-primary"}
             disabled={busy}
-            onClick={() => void save()}
+            onClick={saveNow}
           >
             {story ? "Save" : "Save draft"}
           </button>
         )}
       </header>
-      <p role="status" className="editor-message">
-        {message}
-      </p>
       <h1 className="sr-only">{story ? "Edit story" : "New story"}</h1>
       <div className="editor-grid">
         <div className="editor-main">
@@ -417,7 +343,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                   canReview={isEditor}
                   storyId={story?.id}
                   hasWhy={hasWhy}
-                  onMessage={setMessage}
+                  onMessage={notify}
                 />
               )}
               <EditorContent editor={editor} className="editor-text" aria-label="Story text" />
@@ -747,7 +673,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
               <button
                 type="button"
                 className={`nr-button${isOwner && waitingForOwner ? "" : " nr-button-primary"}`}
-                onClick={() => void transition(nextStep.to)}
+                onClick={() => transition(nextStep.to)}
                 disabled={busy}
               >
                 {nextStep.label}
@@ -772,7 +698,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                 <button
                   type="button"
                   className="nr-button"
-                  onClick={() => void schedule()}
+                  onClick={schedule}
                   disabled={busy || !scheduleLocal}
                 >
                   Schedule
@@ -786,7 +712,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                   type="button"
                   className="nr-button"
                   disabled={busy}
-                  onClick={() => void createReviewLink()}
+                  onClick={createReviewLink}
                 >
                   Make a one-time link
                 </button>
@@ -817,7 +743,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                       type="button"
                       className="nr-button nr-button-primary"
                       disabled={busy}
-                      onClick={() => void publishCorrection()}
+                      onClick={publishCorrection}
                     >
                       Publish correction
                     </button>

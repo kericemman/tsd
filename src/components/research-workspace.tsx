@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { ProductionJob } from "@/modules/production/workflow";
 import type { ProductionResearch } from "@/modules/production/research-contract";
 import type { EvidencePack } from "@/modules/production/evidence";
@@ -18,8 +19,7 @@ export function ResearchWorkspace({
   coverage: { id: string; headline: string; slug: string }[];
   providerResponded: boolean;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const { busy, act } = useAction();
   const documents = new Map(evidence?.documents.map((document) => [document.id, document]) ?? []);
   const stalled =
     job.stage === "research" &&
@@ -27,24 +27,11 @@ export function ResearchWorkspace({
     Date.now() - Date.parse(job.updatedAt) > 120_000;
   const events = new Map(evidence?.timeline.map((event) => [event.id, event]) ?? []);
   const coverageById = new Map(coverage.map((story) => [story.id, story]));
-  async function run() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const response = await fetch(`/api/newsroom/production/${job.id}/research`, {
-        method: "POST",
-      });
-      if (!response.ok) {
-        const result = (await response.json()) as { code?: string };
-        throw new Error(result.code ?? "Research could not be queued");
-      }
-      setMessage("Research queued. Refresh this page to see the result or failure.");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Research could not be queued");
-    } finally {
-      setBusy(false);
-    }
-  }
+  const run = () =>
+    void act(async () => {
+      await send(`/api/newsroom/production/${job.id}/research`);
+      return "Research has started. Reload this page in a minute to see the result.";
+    });
   function citations(documentIds: string[]) {
     return (
       <span className="research-citations">
@@ -80,20 +67,17 @@ export function ResearchWorkspace({
       {job.stage === "research" &&
         !providerResponded &&
         (["queued", "failed"].includes(job.state) || stalled) && (
-          <button type="button" disabled={busy} onClick={() => void run()}>
-            {busy
-              ? "Queueing…"
-              : stalled
-                ? "Retry stalled research"
-                : job.state === "failed"
-                  ? "Retry research"
-                  : "Run research agent"}
+          <button type="button" disabled={busy} onClick={run}>
+            {stalled
+              ? "Retry stalled research"
+              : job.state === "failed"
+                ? "Retry research"
+                : "Run research agent"}
           </button>
         )}
       {job.stage === "research" && job.state === "running" && !stalled && (
         <p>Research is running. Refresh for the result.</p>
       )}
-      {message && <p role="status">{message}</p>}
       {research && (
         <div className="research-brief">
           <p className="newsroom-note">

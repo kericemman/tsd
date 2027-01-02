@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 import type { StaffActor } from "@/modules/newsroom/policy";
 import type { ProductionJob } from "@/modules/production/workflow";
 import type { ProductionStageExecution } from "@/modules/production/execution";
@@ -29,32 +30,13 @@ export function ManagedExceptionDesk({
 }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [assignees, setAssignees] = useState<Record<string, string>>({});
-  const [messages, setMessages] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState<string | null>(null);
+  const { busy: isBusy, act: perform } = useAction();
 
-  async function act(row: ManagedRow, action: object) {
-    setBusy(row.exception.key);
-    setMessages((current) => ({ ...current, [row.exception.key]: "" }));
-    try {
-      const response = await fetch(
-        `/api/newsroom/production/${row.job.id}/exceptions/${row.exception.key}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(action),
-        },
-      );
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.code ?? "EXCEPTION_ACTION_FAILED");
-      window.location.reload();
-    } catch (error) {
-      setMessages((current) => ({
-        ...current,
-        [row.exception.key]: error instanceof Error ? error.message : "Could not save the update.",
-      }));
-      setBusy(null);
-    }
-  }
+  const act = (row: ManagedRow, action: object) =>
+    void perform(async () => {
+      await send(`/api/newsroom/production/${row.job.id}/exceptions/${row.exception.key}`, action);
+      return { text: "Saved.", reload: true };
+    });
 
   if (!rows.length) return <p className="production-operations-clear">Nothing needs attention.</p>;
 
@@ -74,7 +56,6 @@ export function ManagedExceptionDesk({
           row.execution?.providerRequestId && row.exception.kind === "uncertain"
             ? "provider responded · output invalid"
             : row.exception.kind;
-        const isBusy = busy === row.exception.key;
         return (
           <article className="managed-exception" key={row.exception.key}>
             <header className="managed-exception-heading">
@@ -122,7 +103,7 @@ export function ManagedExceptionDesk({
                 <button
                   type="button"
                   disabled={isBusy || !assigned}
-                  onClick={() => void act(row, { action: "assign", assigneeId: assigned })}
+                  onClick={() => act(row, { action: "assign", assigneeId: assigned })}
                 >
                   Assign / reassign
                 </button>
@@ -145,21 +126,21 @@ export function ManagedExceptionDesk({
                   <button
                     type="button"
                     disabled={isBusy || note.trim().length < 10}
-                    onClick={() => void act(row, { action: "note", reason: note })}
+                    onClick={() => act(row, { action: "note", reason: note })}
                   >
                     Add note
                   </button>
                   <button
                     type="button"
                     disabled={isBusy || note.trim().length < 10}
-                    onClick={() => void act(row, { action: "request_correction", reason: note })}
+                    onClick={() => act(row, { action: "request_correction", reason: note })}
                   >
                     Request correction
                   </button>
                   <button
                     type="button"
                     disabled={isBusy || note.trim().length < 10}
-                    onClick={() => void act(row, { action: "request_evidence", reason: note })}
+                    onClick={() => act(row, { action: "request_evidence", reason: note })}
                   >
                     Request evidence
                   </button>
@@ -167,7 +148,7 @@ export function ManagedExceptionDesk({
                     <button
                       type="button"
                       disabled={isBusy || note.trim().length < 10}
-                      onClick={() => void act(row, { action: "retry", reason: note })}
+                      onClick={() => act(row, { action: "retry", reason: note })}
                     >
                       Retry eligible stage
                     </button>
@@ -175,16 +156,11 @@ export function ManagedExceptionDesk({
                   <button
                     type="button"
                     disabled={isBusy || note.trim().length < 12}
-                    onClick={() => void act(row, { action: "resolve", reason: note })}
+                    onClick={() => act(row, { action: "resolve", reason: note })}
                   >
                     Resolve with reason
                   </button>
                 </div>
-                {messages[row.exception.key] && (
-                  <p role="alert" className="form-error">
-                    {messages[row.exception.key]}
-                  </p>
-                )}
               </div>
             )}
             {canManage && row.exception.status === "resolved" && (
@@ -206,7 +182,7 @@ export function ManagedExceptionDesk({
                 <button
                   type="button"
                   disabled={isBusy || note.trim().length < 12}
-                  onClick={() => void act(row, { action: "reopen", reason: note })}
+                  onClick={() => act(row, { action: "reopen", reason: note })}
                 >
                   Reopen exception
                 </button>

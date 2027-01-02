@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { send, useAction } from "@/components/newsroom-action";
 
 export function EntityForm() {
-  const [message, setMessage] = useState("");
-  async function submit(form: FormData) {
+  const { busy, act } = useAction();
+  function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
     const body = {
       kind: form.get("kind"),
       name: form.get("name"),
@@ -16,16 +18,13 @@ export function EntityForm() {
       provenanceUrl: form.get("provenanceUrl"),
       notes: form.get("notes") ?? "",
     };
-    const response = await fetch("/api/newsroom/entities", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    void act(async () => {
+      await send("/api/newsroom/entities", body);
+      return { text: "Saved. Check it, then mark it verified.", reload: true };
     });
-    if (response.ok) window.location.reload();
-    else setMessage("Could not save this entity. Check its fields or an existing record.");
   }
   return (
-    <form className="newsroom-fields newsroom-panel" action={submit}>
+    <form className="newsroom-fields newsroom-panel" onSubmit={submit}>
       <h2>Propose an entity</h2>
       <label>
         Type
@@ -60,25 +59,25 @@ export function EntityForm() {
         Notes
         <textarea name="notes" rows={3} />
       </label>
-      <button type="submit">Save proposal</button>
-      <p role="status">{message}</p>
+      <button type="submit" disabled={busy}>
+        Save proposal
+      </button>
     </form>
   );
 }
 
 export function VerifyEntity({ id }: { id: string }) {
-  const [message, setMessage] = useState("");
-  async function verify() {
-    const response = await fetch(`/api/newsroom/entities/${id}/verify`, { method: "POST" });
-    if (response.ok) window.location.reload();
-    else setMessage("Could not verify this entity.");
-  }
+  const { busy, act } = useAction();
+  const verify = () =>
+    void act(async () => {
+      await send(`/api/newsroom/entities/${id}/verify`);
+      return { text: "Marked as verified.", reload: true };
+    });
   return (
     <div>
-      <button type="button" onClick={() => void verify()}>
+      <button type="button" disabled={busy} onClick={verify}>
         Mark verified
       </button>
-      <p role="status">{message}</p>
     </div>
   );
 }

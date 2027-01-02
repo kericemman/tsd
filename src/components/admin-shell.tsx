@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Notices } from "@/components/newsroom-action";
 import { NewsroomSignOut } from "@/components/newsroom-signout";
 import type { StaffRole } from "@/modules/newsroom/policy";
 import { brand } from "@/modules/domain/brand";
@@ -254,6 +255,7 @@ export function AdminShell({
       <div id="admin-content" className="admin-content">
         {children}
       </div>
+      <Notices />
     </div>
   );
 }
