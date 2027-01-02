@@ -82,14 +82,13 @@ export function AutomationSettingsForm({
         <section className="automation-card">
           <header>
             <div>
-              <p className="automation-kicker">Scheduling and delivery</p>
-              <h2>Run schedule</h2>
-              <p>Runs use Africa/Nairobi time. Stories always require owner review.</p>
+              <h2>When it runs</h2>
+              <p>Nairobi time.</p>
             </div>
           </header>
           <div className="automation-number-grid">
             <label className="automation-field">
-              <span>Maximum runs per day</span>
+              <span>Most runs per day</span>
               <input
                 type="number"
                 min={1}
@@ -109,31 +108,30 @@ export function AutomationSettingsForm({
               />
             </label>
             <label className="automation-field">
-              <span>Owner delivery</span>
+              <span>Tell me about new stories</span>
               <select
                 value={values.deliveryPreference}
                 onChange={(event) =>
                   set("deliveryPreference", event.target.value as FormValues["deliveryPreference"])
                 }
               >
-                <option value="newsroom">Newsroom review queue</option>
-                <option value="newsroom_email">Newsroom + owner email alert</option>
+                <option value="newsroom">In the newsroom</option>
+                <option value="newsroom_email">In the newsroom and by email</option>
               </select>
-              <small>Email alerts require the configured Resend account.</small>
+              <small>Email needs the Resend account to be set up.</small>
             </label>
           </div>
         </section>
         <section className="automation-card">
           <header>
             <div>
-              <p className="automation-kicker">Control plane</p>
-              <h2>Automation status</h2>
-              <p>Pause and candidate selection are independent of owner approval.</p>
+              <h2>What it may do</h2>
+              <p>It can never publish. Only you can.</p>
             </div>
             <span
               className={values.globalPaused ? "automation-state is-paused" : "automation-state"}
             >
-              {values.globalPaused ? "Paused" : values.automationEnabled ? "Enabled" : "Off"}
+              {values.globalPaused ? "Paused" : values.automationEnabled ? "On" : "Off"}
             </span>
           </header>
           <div className="automation-toggle-grid">
@@ -144,13 +142,13 @@ export function AutomationSettingsForm({
                 onChange={(event) => set("paidAiExecutionEnabled", event.target.checked)}
               />
               <span>
-                <strong>Paid AI execution</strong>
-                <small>Allow bounded text requests within the budget below.</small>
+                <strong>Use paid AI</strong>
+                <small>Write text with AI, within the budget.</small>
               </span>
             </label>
             <label className="automation-toggle">
               <span>
-                <strong>AI automation budget (USD cents)</strong>
+                <strong>AI budget (US cents)</strong>
                 <input
                   type="number"
                   min={0}
@@ -162,15 +160,15 @@ export function AutomationSettingsForm({
             </label>
             <label className="automation-toggle">
               <span>
-                <strong>Budget resets</strong>
+                <strong>Budget starts again</strong>
                 <select
                   value={values.aiBudgetPeriod}
                   onChange={(event) =>
                     set("aiBudgetPeriod", event.target.value as FormValues["aiBudgetPeriod"])
                   }
                 >
-                  <option value="total">Never: one total amount</option>
-                  <option value="daily">Every day at midnight, Nairobi time</option>
+                  <option value="total">Never, it is one total</option>
+                  <option value="daily">Every day at midnight</option>
                 </select>
               </span>
             </label>
@@ -181,11 +179,8 @@ export function AutomationSettingsForm({
                 onChange={(event) => set("globalPaused", event.target.checked)}
               />
               <span>
-                <strong>Global pause</strong>
-                <small>
-                  Stops new handoffs and paid AI requests. Queued research and draft work stays
-                  recoverable; generated visuals are marked for retry.
-                </small>
+                <strong>Pause everything</strong>
+                <small>Stops new stories and paid AI. Work already started is kept.</small>
               </span>
             </label>
             <label className="automation-toggle">
@@ -195,10 +190,8 @@ export function AutomationSettingsForm({
                 onChange={(event) => set("automationEnabled", event.target.checked)}
               />
               <span>
-                <strong>Automation available</strong>
-                <small>
-                  Master switch. Candidate selection remains off until separately enabled.
-                </small>
+                <strong>Automation on</strong>
+                <small>The main switch. The steps below have their own switches.</small>
               </span>
             </label>
             <label className="automation-toggle">
@@ -208,10 +201,8 @@ export function AutomationSettingsForm({
                 onChange={(event) => set("sourceMonitoringEnabled", event.target.checked)}
               />
               <span>
-                <strong>Source monitoring</strong>
-                <small>
-                  Allows the existing scheduled collector to fetch active approved feeds.
-                </small>
+                <strong>Check news sources</strong>
+                <small>Collect new topics from your approved sources.</small>
               </span>
             </label>
             <label className="automation-toggle">
@@ -223,8 +214,8 @@ export function AutomationSettingsForm({
                 }
               />
               <span>
-                <strong>Automatic candidate selection</strong>
-                <small>Off by default. Does not start research or publish a story.</small>
+                <strong>Choose topics for me</strong>
+                <small>Only chooses. It does not write or publish.</small>
               </span>
             </label>
             <label className="automation-toggle">
@@ -236,10 +227,8 @@ export function AutomationSettingsForm({
                 }
               />
               <span>
-                <strong>Create evidence-stage production records</strong>
-                <small>
-                  When enabled, selected candidates enter a queued evidence workspace only.
-                </small>
+                <strong>Start a story from chosen topics</strong>
+                <small>Opens the story at its first step, collecting sources.</small>
               </span>
             </label>
           </div>
@@ -248,14 +237,12 @@ export function AutomationSettingsForm({
         <section className="automation-card">
           <header>
             <div>
-              <p className="automation-kicker">Candidate selection</p>
-              <h2>Coverage and eligibility</h2>
-              <p>These rules explain why a candidate may or may not be selected.</p>
+              <h2>Which topics it may choose</h2>
             </div>
           </header>
           <div className="automation-region-grid">
             <fieldset>
-              <legend>Eligible regions</legend>
+              <legend>Places</legend>
               {regions.map((region) => (
                 <label key={region}>
                   <input
@@ -275,7 +262,7 @@ export function AutomationSettingsForm({
               ))}
             </fieldset>
             <label className="automation-field">
-              <span>Eligible topics</span>
+              <span>Subjects</span>
               <input
                 value={values.eligibleTopics.join(", ")}
                 onChange={(event) =>
@@ -287,14 +274,14 @@ export function AutomationSettingsForm({
                       .filter(Boolean),
                   )
                 }
-                placeholder="Leave blank to allow any source topic"
+                placeholder="Leave empty for all subjects"
               />
-              <small>Comma separated. Topics match the approved source registry.</small>
+              <small>Put a comma between subjects.</small>
             </label>
           </div>
           <div className="automation-number-grid">
             <label className="automation-field">
-              <span>Minimum priority (0–100)</span>
+              <span>Lowest priority (0 to 100)</span>
               <input
                 type="number"
                 min="0"
@@ -304,7 +291,7 @@ export function AutomationSettingsForm({
               />
             </label>
             <label className="automation-field">
-              <span>Maximum candidate age (hours)</span>
+              <span>Oldest topic (hours)</span>
               <input
                 type="number"
                 min="1"
@@ -314,7 +301,7 @@ export function AutomationSettingsForm({
               />
             </label>
             <label className="automation-field">
-              <span>Minimum source authority</span>
+              <span>Weakest source allowed</span>
               <select
                 value={values.minimumSourceAuthority}
                 onChange={(event) =>
@@ -324,13 +311,13 @@ export function AutomationSettingsForm({
                   )
                 }
               >
-                <option value="primary">Primary</option>
-                <option value="trusted_secondary">Trusted secondary</option>
-                <option value="specialist_secondary">Specialist secondary</option>
+                <option value="primary">Official source</option>
+                <option value="trusted_secondary">Trusted news site</option>
+                <option value="specialist_secondary">Specialist site</option>
               </select>
             </label>
             <label className="automation-field">
-              <span>Minimum distinct source records</span>
+              <span>Fewest sources</span>
               <input
                 type="number"
                 min="1"
@@ -338,7 +325,7 @@ export function AutomationSettingsForm({
                 value={values.minimumDistinctSources}
                 onChange={(event) => set("minimumDistinctSources", Number(event.target.value))}
               />
-              <small>Starting-source count only; evidence still needs human review.</small>
+              <small>To start with. Facts are still checked later.</small>
             </label>
           </div>
         </section>
@@ -346,14 +333,12 @@ export function AutomationSettingsForm({
         <section className="automation-card">
           <header>
             <div>
-              <p className="automation-kicker">Production limits</p>
-              <h2>Capacity and review gates</h2>
-              <p>Limits apply before creating automatic production records.</p>
+              <h2>Limits</h2>
             </div>
           </header>
           <div className="automation-number-grid">
             <label className="automation-field">
-              <span>Maximum automatic selections per day</span>
+              <span>Most topics chosen per day</span>
               <input
                 type="number"
                 min="0"
@@ -365,7 +350,7 @@ export function AutomationSettingsForm({
               />
             </label>
             <label className="automation-field">
-              <span>Maximum active production jobs</span>
+              <span>Most stories in preparation</span>
               <input
                 type="number"
                 min="1"
@@ -375,7 +360,7 @@ export function AutomationSettingsForm({
               />
             </label>
             <label className="automation-field">
-              <span>Maximum concurrent automatic records</span>
+              <span>Most automatic stories at once</span>
               <input
                 type="number"
                 min="1"
@@ -383,41 +368,26 @@ export function AutomationSettingsForm({
                 value={values.maxProductionConcurrency}
                 onChange={(event) => set("maxProductionConcurrency", Number(event.target.value))}
               />
-              <small>
-                Handoffs currently run serially; this is their configured upper ceiling.
-              </small>
             </label>
-          </div>
-          <div className="automation-locked-list">
-            <p>
-              <strong>Automatic evidence preparation</strong>
-              <span>
-                Unavailable in Phase 4.1. Editor evidence-stage sign-off remains required.
-              </span>
-            </p>
-            <p>
-              <strong>Human review and exception escalation</strong>
-              <span>Required for every workflow; these safeguards cannot be disabled.</span>
-            </p>
           </div>
         </section>
 
         <section className="automation-savebar">
           <label className="automation-field">
-            <span>Reason for this change</span>
+            <span>Why are you changing this?</span>
             <input
               required
               minLength={8}
               maxLength={300}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Explain why this configuration is changing"
+              placeholder="At least 8 letters"
             />
           </label>
           <div>
             <button
               type="button"
-              className="admin-button-secondary"
+              className="nr-button"
               disabled={!dirty || pending}
               onClick={cancel}
             >
@@ -425,10 +395,10 @@ export function AutomationSettingsForm({
             </button>
             <button
               type="submit"
-              className="admin-button-primary"
+              className="nr-button nr-button-primary"
               disabled={!dirty || pending || reason.trim().length < 8}
             >
-              {pending ? "Saving…" : "Save controls"}
+              {pending ? "Saving…" : "Save"}
             </button>
           </div>
           <p className="automation-message" role="status">
@@ -439,9 +409,7 @@ export function AutomationSettingsForm({
 
       <aside className="automation-history">
         <section className="automation-card">
-          <p className="automation-kicker">Current version {saved.version}</p>
-          <h2>Configuration history</h2>
-          <p>Every saved change records the administrator, reason and before/after values.</p>
+          <h2>Changes</h2>
           {changes.length ? (
             <ol>
               {changes.map((change) => (
@@ -462,9 +430,7 @@ export function AutomationSettingsForm({
               ))}
             </ol>
           ) : (
-            <p className="automation-no-history">
-              No configuration changes have been recorded yet.
-            </p>
+            <p className="automation-no-history">No changes yet.</p>
           )}
         </section>
       </aside>

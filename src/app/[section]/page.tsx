@@ -5,9 +5,12 @@ import { getCategory } from "@/modules/publication/categories";
 import { publicationRepository } from "@/modules/publication/repository";
 import {
   EmptyCoverage,
+  HeadlineList,
+  LeadStory,
   PageFrame,
   PageHeading,
   SectionDirectory,
+  SectionHeading,
   StoryList,
 } from "@/components/publication-ui";
 import { SubmissionForm } from "@/components/submission-form";
@@ -120,37 +123,46 @@ export default async function SectionPage({
   const { section } = await params;
   const category = getCategory(section);
   if (category) {
-    const stories = await publicationRepository.listStories({ category: section, limit: 30 });
-    const elsewhere =
-      stories.length || section === "latest"
-        ? []
-        : await publicationRepository.listStories({ limit: 4 });
+    const isLatest = section === "latest";
+    const [stories, everywhere] = await Promise.all([
+      publicationRepository.listStories({ category: section, limit: 30 }),
+      isLatest ? [] : publicationRepository.listStories({ limit: 12 }),
+    ]);
+    const elsewhere = everywhere.filter((story) => story.category !== section).slice(0, 6);
+    const [lead, ...rest] = stories;
     return (
       <PageFrame>
         <PageHeading title={category.label} description={category.description} />
-        <div className="site-shell standard-content coverage-layout">
+        <div className="site-shell coverage-layout">
           <div>
-            {stories.length ? (
-              <StoryList stories={stories} />
+            {lead ? (
+              <>
+                <LeadStory story={lead} wide inSection={!isLatest} />
+                {rest.length > 0 && <StoryList stories={rest} inSection={!isLatest} />}
+              </>
             ) : (
               <EmptyCoverage
                 title={
-                  section === "latest"
-                    ? "Our first story is on its way"
-                    : `No ${category.label} stories yet`
+                  isLatest ? "Our first story is on its way" : `No ${category.label} stories yet`
                 }
               />
             )}
-            {elsewhere.length > 0 && (
-              <section className="coverage-elsewhere">
-                <h2>Latest from other sections</h2>
-                <StoryList stories={elsewhere} />
-              </section>
-            )}
           </div>
           <aside>
-            <h2>{section === "latest" ? "Sections" : "More sections"}</h2>
-            <SectionDirectory current={section} />
+            {elsewhere.length > 0 ? (
+              <section aria-labelledby="elsewhere-title">
+                <SectionHeading id="elsewhere-title" title="Latest" />
+                <HeadlineList stories={elsewhere} />
+                <Link className="see-all" href="/latest">
+                  See all latest stories
+                </Link>
+              </section>
+            ) : (
+              <section aria-labelledby="directory-title">
+                <SectionHeading id="directory-title" title="Sections" />
+                <SectionDirectory current={section} />
+              </section>
+            )}
           </aside>
         </div>
       </PageFrame>

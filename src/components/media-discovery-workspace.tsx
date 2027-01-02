@@ -74,7 +74,6 @@ export function MediaDiscoveryWorkspace({
 
   return (
     <section className="newsroom-panel media-discovery-workspace" aria-label="Media discovery">
-      <p className="eyebrow">MEDIA DISCOVERY</p>
       <h2>Choose a cover with clear rights</h2>
       <p>
         Find images declared by official source pages. A metadata match is a lead, not a licence.
@@ -111,7 +110,7 @@ export function MediaDiscoveryWorkspace({
               </p>
               <p>
                 <a href={candidate.originUrl} target="_blank" rel="noopener noreferrer">
-                  Official source page ↗
+                  Official source page
                 </a>
               </p>
               <p className="newsroom-note">

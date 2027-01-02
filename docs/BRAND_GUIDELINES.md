@@ -30,10 +30,12 @@ Older visual provenance records may use the stored label TDAG illustration; read
 
 - Ink: #101820
 - Signal: #FF6940
-- Paper: #F6F5F2
+- Paper: #F5F6F7
+- Dark signal, for orange text: #C23C14
 - White: #FFFFFF
-- Editorial type: Newsreader Variable.
-- Interface type: Manrope Variable.
+- Large headlines: Instrument Serif, regular weight.
+- Small headlines: Source Serif 4 Variable, semibold.
+- Text, menus, buttons and the newsroom: Source Sans 3 Variable.
 
 Use Ink for body text and strong controls. Use Signal as a controlled highlight, border, focus or illustration accent; avoid small white text on Signal because contrast is insufficient. Maintain readable contrast and visible keyboard focus. The global CSS tokens mirror these approved values.
 

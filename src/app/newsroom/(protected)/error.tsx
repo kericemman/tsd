@@ -10,7 +10,6 @@ export default function NewsroomError({
 }) {
   return (
     <main className="newsroom-shell desk-page newsroom-error">
-      <p className="eyebrow">NEWSROOM</p>
       <h1>This page could not be loaded</h1>
       <p>
         Your saved work is still available. Try loading the page again or return to the dashboard.

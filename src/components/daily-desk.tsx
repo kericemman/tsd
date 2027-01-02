@@ -128,7 +128,7 @@ const stateLabel: Record<DailyItem["status"], string> = {
   held: "Held back",
   failed: "Not finished",
   published: "Published",
-  skipped: "Skipped",
+  skipped: "Left out",
 };
 
 function hourLabel(hour: number) {
@@ -137,6 +137,14 @@ function hourLabel(hour: number) {
     minute: "2-digit",
     timeZone: "UTC",
   }).format(new Date(Date.UTC(2027, 0, 1, hour)));
+}
+
+function dayLabel(day: string) {
+  return new Intl.DateTimeFormat("en-KE", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${day}T12:00:00Z`));
 }
 
 export function DailyDesk({
@@ -153,10 +161,17 @@ export function DailyDesk({
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
-  const [left, setLeft] = useState<string[]>([]);
+  const [approved, setApproved] = useState<string[]>([]);
+  const [openId, setOpenId] = useState<string>();
   const [pictures, setPictures] = useState<string[]>([]);
   const ready = stories.filter((item) => item.status === "ready" && item.story);
-  const chosen = ready.filter((item) => !left.includes(item.id));
+  const chosen = ready.filter((item) => approved.includes(item.id));
+  const undecided = ready.length - chosen.length;
+  // With nothing opened by hand, show the first story that still needs a decision.
+  const current =
+    ready.find((item) => item.id === openId) ??
+    ready.find((item) => !approved.includes(item.id)) ??
+    ready[0];
   const others = stories.filter((item) => !ready.includes(item) && item.status !== "published");
   const published = stories.filter((item) => item.status === "published");
   const working = run?.status === "running" || run?.status === "requested";
@@ -225,35 +240,76 @@ export function DailyDesk({
       "Picture storage is not set up (the R2 settings), so stories have no cover pictures.",
   ].filter((need): need is string => Boolean(need));
 
+  const approve = (item: DailyStoryView) => {
+    setApproved((ids) => [...ids, item.id]);
+    // The next story waiting after this one, or the first one that still waits.
+    const position = ready.indexOf(item);
+    const next = [...ready.slice(position + 1), ...ready.slice(0, position)].find(
+      (other) => !approved.includes(other.id),
+    );
+    setOpenId((next ?? item).id);
+  };
+  const stepNow = working ? 1 : ready.length ? (undecided ? 2 : 3) : published.length ? 3 : 0;
+  const steps = [
+    {
+      title: "Find",
+      detail: `${setup.feeds} ${setup.feeds === 1 ? "news feed" : "news feeds"}`,
+    },
+    {
+      title: "Write and check",
+      detail: working
+        ? "Working now"
+        : stories.length
+          ? `${ready.length + published.length} ${ready.length + published.length === 1 ? "story" : "stories"} finished`
+          : "After finding",
+    },
+    {
+      title: "You approve",
+      detail: ready.length ? `${chosen.length} of ${ready.length} approved` : "Nothing waiting",
+    },
+    {
+      title: "Publish and email",
+      detail: published.length ? `${published.length} published` : "After you approve",
+    },
+  ];
+
   return (
     <div className="daily-desk">
-      <section className="daily-bar" aria-label="Status">
-        <div>
+      <ol className="daily-steps" aria-label="Today's steps">
+        {steps.map((step, index) => (
+          <li key={step.title} aria-current={index === stepNow ? "step" : undefined}>
+            <strong>{step.title}</strong>
+            <span>{step.detail}</span>
+          </li>
+        ))}
+      </ol>
+
+      <section className="daily-now" aria-label="Status">
+        <p>
           <strong>
             {!settings.enabled
-              ? "Daily stories are off"
+              ? "The daily run is off."
               : working
-                ? "Preparing today's stories"
+                ? "Preparing today's stories."
                 : ready.length
-                  ? `${ready.length} ${ready.length === 1 ? "story" : "stories"} ready to read`
+                  ? undecided
+                    ? `${undecided} ${undecided === 1 ? "story needs" : "stories need"} your approval.`
+                    : "Everything is approved. You can publish."
                   : run?.isToday && run.status === "ready"
-                    ? "Done for today"
-                    : `Next stories at ${hourLabel(settings.runHour)}, Nairobi time`}
-          </strong>
-          <span>
-            {setup.feeds} {setup.feeds === 1 ? "news feed" : "news feeds"} · {setup.subscribers}{" "}
-            {setup.subscribers === 1 ? "subscriber" : "subscribers"} · AI today: up to USD{" "}
-            {(setup.spentCents / 100).toFixed(2)} of {(settings.dailyBudgetCents / 100).toFixed(2)}
-          </span>
-        </div>
+                    ? "Done for today."
+                    : `The next stories come at ${hourLabel(settings.runHour)}.`}
+          </strong>{" "}
+          AI spending today: up to ${(setup.spentCents / 100).toFixed(2)} of $
+          {(settings.dailyBudgetCents / 100).toFixed(2)}.
+        </p>
         {!settings.enabled ? (
           <button
             type="button"
-            className="daily-primary"
+            className={ready.length ? "nr-button" : "nr-button nr-button-primary"}
             disabled={pending || !setup.feeds}
             onClick={() => save({ ...settings, enabled: true }, "Daily stories are on.")}
           >
-            Switch on daily stories
+            Switch on the daily run
           </button>
         ) : (
           !working &&
@@ -261,7 +317,7 @@ export function DailyDesk({
           !published.length && (
             <button
               type="button"
-              className="daily-primary"
+              className="nr-button nr-button-primary"
               disabled={pending}
               onClick={() =>
                 act(async () => {
@@ -281,13 +337,14 @@ export function DailyDesk({
       </p>
 
       {setup.feeds < 3 && (
-        <section className="daily-note">
+        <section className="daily-now">
           <p>
             Stories come from news feeds. A starter set of 8 Kenyan, African and global technology
             feeds is ready to add.
           </p>
           <button
             type="button"
+            className="nr-button"
             disabled={pending}
             onClick={() =>
               act(async () => {
@@ -301,159 +358,195 @@ export function DailyDesk({
         </section>
       )}
 
-      {ready.length > 0 && run && (
-        <>
-          {!run.isToday && (
-            <p className="daily-message">These stories were prepared on {run.day}.</p>
-          )}
-          <div className="daily-stories">
-            {ready.map((item) => {
-              const story = item.story!;
-              const included = !left.includes(item.id);
-              return (
-                <article key={item.id} className="daily-story" data-included={included}>
-                  {story.cover && (
-                    <Image
-                      src={story.cover.src}
-                      alt={story.cover.alt}
-                      width={story.cover.width}
-                      height={story.cover.height}
-                      unoptimized
-                    />
-                  )}
-                  <div className="daily-story-body">
-                    <p className="daily-story-meta">
-                      {story.category} · {item.reason}
-                    </p>
-                    <h2>{story.headline}</h2>
-                    <p>{item.emailSummary}</p>
-                    {item.notes.length > 0 ? (
-                      <div className="daily-check">
-                        <strong>The verifier wants you to look at this</strong>
-                        <ul>
-                          {item.notes.map((note) => (
-                            <li key={note}>{note}</li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : (
-                      <p className="daily-pass">The verifier found every part in the sources.</p>
-                    )}
-                    {item.removedParagraphs > 0 && (
-                      <p className="daily-story-meta">
-                        {item.removedParagraphs}{" "}
-                        {item.removedParagraphs === 1 ? "paragraph was" : "paragraphs were"} removed
-                        because the sources did not back{" "}
-                        {item.removedParagraphs === 1 ? "it" : "them"}.
-                      </p>
-                    )}
-                    <details>
-                      <summary>Read the full story</summary>
-                      <div className="daily-story-text">
-                        <p className="daily-standfirst">{story.standfirst}</p>
-                        {story.blocks.map((block) => (
-                          <div key={block.id}>{plain(block)}</div>
-                        ))}
-                        <p className="daily-story-meta">Sources</p>
-                        <ul>
-                          {story.sources.map((source) => (
-                            <li key={source.id}>
-                              <a href={source.url} target="_blank" rel="noopener noreferrer">
-                                {source.publisher}: {source.title}
-                              </a>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </details>
-                    {item.sourcePicture && setup.picturesReady && (
-                      <label className="daily-tick">
-                        <input
-                          type="checkbox"
-                          checked={pictures.includes(item.id)}
-                          onChange={(event) =>
-                            setPictures((current) =>
-                              event.target.checked
-                                ? [...current, item.id]
-                                : current.filter((id) => id !== item.id),
-                            )
-                          }
-                        />
-                        <span>
-                          Add{" "}
-                          <a
-                            href={item.sourcePicture.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {item.sourcePicture.publisher}&apos;s picture
-                          </a>{" "}
-                          with credit. I have permission to use it.
-                        </span>
-                      </label>
-                    )}
-                    <div className="daily-story-actions">
-                      <label className="daily-tick">
-                        <input
-                          type="checkbox"
-                          checked={included}
-                          onChange={(event) =>
-                            setLeft((current) =>
-                              event.target.checked
-                                ? current.filter((id) => id !== item.id)
-                                : [...current, item.id],
-                            )
-                          }
-                        />
-                        <span>Include</span>
-                      </label>
-                      <Link href={`/newsroom/story/${story.id}`}>Edit</Link>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() =>
-                          act(async () => {
-                            await call("/skip", "POST", { runId: run.id, itemId: item.id });
-                            return "Story skipped.";
-                          })
-                        }
-                      >
-                        Skip this story
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          <div className="daily-publish">
-            <p>
-              {canSend
-                ? `The email goes to ${setup.subscribers} ${setup.subscribers === 1 ? "subscriber" : "subscribers"}.`
-                : run.email
-                  ? "Today's email already went out. These stories go on the website only."
-                  : "Publishing puts the stories on the website. There is no one to email yet."}
+      {current?.story && run && (
+        <div className="daily-review">
+          <article className="daily-story" key={current.id}>
+            <p className="daily-meta">
+              Story {ready.indexOf(current) + 1} of {ready.length} · {current.story.category} ·{" "}
+              {current.reason}
             </p>
-            {canSend && (
+            <div className="daily-story-top">
+              <div>
+                <h2>{current.story.headline}</h2>
+                <p>{current.story.standfirst}</p>
+              </div>
+              {current.story.cover && (
+                <Image
+                  src={current.story.cover.src}
+                  alt={current.story.cover.alt}
+                  width={current.story.cover.width}
+                  height={current.story.cover.height}
+                  unoptimized
+                />
+              )}
+            </div>
+            {current.notes.length > 0 ? (
+              <div className="daily-check">
+                <strong>
+                  {current.notes.length === 1 ? "Check this first" : "Check these first"}
+                </strong>
+                <ul>
+                  {current.notes.map((note) => (
+                    <li key={note}>{note}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <p className="daily-pass">The checker found every part in the sources.</p>
+            )}
+            {current.removedParagraphs > 0 && (
+              <p className="daily-meta">
+                {current.removedParagraphs}{" "}
+                {current.removedParagraphs === 1 ? "paragraph was" : "paragraphs were"} removed
+                because the sources did not back {current.removedParagraphs === 1 ? "it" : "them"}.
+              </p>
+            )}
+            <div className="daily-story-text">
+              {current.story.blocks.map((block) => (
+                <div key={block.id}>{plain(block)}</div>
+              ))}
+              <h3>Sources</h3>
+              <ul>
+                {current.story.sources.map((source) => (
+                  <li key={source.id}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer">
+                      {source.publisher}: {source.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              {current.emailSummary && (
+                <>
+                  <h3>In the email</h3>
+                  <p>{current.emailSummary}</p>
+                </>
+              )}
+            </div>
+            {current.sourcePicture && setup.picturesReady && (
+              <label className="nr-check">
+                <input
+                  type="checkbox"
+                  checked={pictures.includes(current.id)}
+                  onChange={(event) =>
+                    setPictures((ids) =>
+                      event.target.checked
+                        ? [...ids, current.id]
+                        : ids.filter((id) => id !== current.id),
+                    )
+                  }
+                />
+                <span>
+                  Add{" "}
+                  <a href={current.sourcePicture.url} target="_blank" rel="noopener noreferrer">
+                    {current.sourcePicture.publisher}&apos;s picture
+                  </a>{" "}
+                  with credit. I have permission to use it.
+                </span>
+              </label>
+            )}
+            <div className="daily-actions">
+              {approved.includes(current.id) ? (
+                <>
+                  <span className="daily-pass">Approved</span>
+                  <button
+                    type="button"
+                    className="nr-button"
+                    onClick={() => {
+                      setApproved((ids) => ids.filter((id) => id !== current.id));
+                      setOpenId(current.id);
+                    }}
+                  >
+                    Undo
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="nr-button nr-button-primary"
+                  onClick={() => approve(current)}
+                >
+                  {undecided > 1 ? "Approve and go to next" : "Approve"}
+                </button>
+              )}
+              <Link className="nr-button" href={`/newsroom/story/${current.story.id}`}>
+                Edit
+              </Link>
               <button
                 type="button"
-                className="daily-primary"
-                disabled={pending || !setup.siteLive || !chosen.length}
-                onClick={() => publish(true)}
+                className="nr-button"
+                disabled={pending}
+                onClick={() =>
+                  act(async () => {
+                    await call("/skip", "POST", { runId: run.id, itemId: current.id });
+                    setApproved((ids) => ids.filter((id) => id !== current.id));
+                    setOpenId(undefined);
+                    return "Left out. The draft stays in Stories.";
+                  })
+                }
               >
-                Publish {chosen.length} and send email
+                Leave out
               </button>
-            )}
-            <button
-              type="button"
-              className={canSend ? undefined : "daily-primary"}
-              disabled={pending || !setup.siteLive || !chosen.length}
-              onClick={() => publish(false)}
-            >
-              {canSend ? "Publish only" : `Publish ${chosen.length}`}
-            </button>
-          </div>
-        </>
+            </div>
+          </article>
+
+          <aside className="daily-queue" aria-labelledby="daily-queue-title">
+            <h2 id="daily-queue-title">
+              {run.isToday ? "Today's stories" : `Prepared on ${dayLabel(run.day)}`}
+            </h2>
+            <ol>
+              {ready.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={item.id === current.id ? "true" : undefined}
+                    onClick={() => setOpenId(item.id)}
+                  >
+                    <strong>{item.story!.headline}</strong>
+                    <span data-approved={approved.includes(item.id)}>
+                      {approved.includes(item.id)
+                        ? "Approved"
+                        : item.id === current.id
+                          ? "You are here"
+                          : "Waiting"}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="daily-publish">
+              {canSend && (
+                <button
+                  type="button"
+                  className="nr-button nr-button-primary"
+                  disabled={pending || !setup.siteLive || !chosen.length}
+                  onClick={() => publish(true)}
+                >
+                  Publish {chosen.length || ""} and send email
+                </button>
+              )}
+              <button
+                type="button"
+                className={canSend ? "nr-button" : "nr-button nr-button-primary"}
+                disabled={pending || !setup.siteLive || !chosen.length}
+                onClick={() => publish(false)}
+              >
+                {canSend ? "Publish only" : `Publish ${chosen.length || ""}`}
+              </button>
+              <p>
+                {!chosen.length
+                  ? "Approve a story to publish it. "
+                  : undecided
+                    ? "Only approved stories are published. "
+                    : ""}
+                {canSend
+                  ? `The email goes to ${setup.subscribers} ${setup.subscribers === 1 ? "reader" : "readers"}.`
+                  : run.email
+                    ? "Today's email already went out, so these go on the website only."
+                    : "No email is sent yet."}
+              </p>
+            </div>
+          </aside>
+        </div>
       )}
 
       {published.length > 0 && run && (
@@ -485,7 +578,7 @@ export function DailyDesk({
             !ready.length && (
               <button
                 type="button"
-                className="daily-primary"
+                className="nr-button nr-button-primary"
                 disabled={pending}
                 onClick={() => publish(true)}
               >
@@ -595,7 +688,7 @@ function DailySettingsForm({
             }
           />
         </label>
-        <label className="daily-tick">
+        <label className="nr-check">
           <input
             type="checkbox"
             checked={values.covers}
@@ -603,17 +696,18 @@ function DailySettingsForm({
           />
           <span>Make a cover picture for each story</span>
         </label>
-        <div className="daily-story-actions">
-          <button type="submit" className="daily-primary" disabled={busy}>
+        <div className="daily-actions">
+          <button type="submit" className="nr-button nr-button-primary" disabled={busy}>
             Save settings
           </button>
           {saved.enabled && (
             <button
               type="button"
+              className="nr-button"
               disabled={busy}
               onClick={() => save({ ...saved, enabled: false }, "Daily stories are off.")}
             >
-              Switch off daily stories
+              Switch off the daily run
             </button>
           )}
         </div>

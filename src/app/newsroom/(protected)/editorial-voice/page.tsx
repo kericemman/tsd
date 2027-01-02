@@ -14,8 +14,7 @@ export default async function EditorialVoicePage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="EDITORIAL SETTINGS"
-        title="Editorial voice"
+        title="Writing style"
         description="Manage writing guidance and examples for new AI-assisted drafts."
       />
       <section className="desk-item">

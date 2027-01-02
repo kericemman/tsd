@@ -1,12 +1,10 @@
 import type { ReactNode } from "react";
 
 export function DeskHeader({
-  label,
   title,
   description,
   actions,
 }: {
-  label: string;
   title: string;
   description: string;
   actions?: ReactNode;
@@ -14,7 +12,6 @@ export function DeskHeader({
   return (
     <header className="newsroom-top desk-header">
       <div>
-        <p className="eyebrow">{label}</p>
         <h1>{title}</h1>
         <p>{description}</p>
       </div>

@@ -260,14 +260,16 @@ export async function listCandidates(
 ): Promise<CandidateRecord[]> {
   return (await db())
     .collection<CandidateRecord>("storyCandidates")
-    .find({ status })
+    .find({ status }, { projection: { _id: 0 } })
     .sort({ detectedAt: -1 })
     .limit(Math.min(limit, 100))
     .toArray();
 }
 
 export async function getCandidate(id: string): Promise<CandidateRecord | null> {
-  return (await db()).collection<CandidateRecord>("storyCandidates").findOne({ id });
+  return (await db())
+    .collection<CandidateRecord>("storyCandidates")
+    .findOne({ id }, { projection: { _id: 0 } });
 }
 
 export async function setCandidateStatus(

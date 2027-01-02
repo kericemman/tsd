@@ -31,7 +31,6 @@ export default async function SignInPage({
             unoptimized
           />
         </Link>
-        <p className="eyebrow">YOUR TSD ACCOUNT</p>
         <h1>Welcome back.</h1>
         <p>Sign in to manage your reading preferences and membership.</p>
         {params.error && (
@@ -71,9 +70,7 @@ export default async function SignInPage({
             <Link href={`/forgot-password?${suffix}`}>Forgot password?</Link>
             <Link href={`/premium/sign-in?${suffix}`}>Email me a sign-in link</Link>
           </div>
-          <AuthSubmitButton pendingLabel="Signing in…">
-            Sign in <span aria-hidden="true">→</span>
-          </AuthSubmitButton>
+          <AuthSubmitButton pendingLabel="Signing in…">Sign in</AuthSubmitButton>
         </form>
         {oauthReady && (
           <a className="auth-google" href={`/api/premium/auth/google/start?${suffix}`}>
@@ -84,7 +81,7 @@ export default async function SignInPage({
           New to TSD? <Link href={`/register?${suffix}`}>Create an account</Link>
         </p>
         <Link className="auth-back" href="/">
-          ← Back to the publication
+          Back to the publication
         </Link>
       </section>
     </main>

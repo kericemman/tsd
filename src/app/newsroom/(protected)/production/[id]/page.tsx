@@ -135,13 +135,11 @@ export default async function ProductionJobPage({ params }: { params: Promise<{ 
   return (
     <main className="newsroom-shell desk-page production-job-page">
       <DeskHeader
-        label="STORY PREPARATION"
-        title={candidate?.title ?? "Selected lead"}
+        title={candidate?.title ?? "Chosen topic"}
         description={stageHelp[job.stage]}
         actions={
           <div className="production-header-actions">
-            {activeAnchor && <a href={`#${activeAnchor}`}>Current step ↓</a>}
-            <Link href={`/newsroom/incoming/${job.selectedCandidateId}`}>Source lead</Link>
+            <Link href={`/newsroom/incoming/${job.selectedCandidateId}`}>See the topic</Link>
           </div>
         }
       />
@@ -200,10 +198,9 @@ export default async function ProductionJobPage({ params }: { params: Promise<{ 
       )}
       <div className="production-job-grid production-focus-grid">
         <section className="desk-item">
-          <p className="eyebrow">CURRENT STEP</p>
           <h2>{productionSteps[activeStep]?.label}</h2>
           <p>{stageHelp[job.stage]}</p>
-          <span className="desk-status" data-state={job.state}>
+          <span className="nr-status" data-status={job.state}>
             {job.state.replaceAll("_", " ")}
           </span>
           {job.issue && (
@@ -242,99 +239,6 @@ export default async function ProductionJobPage({ params }: { params: Promise<{ 
           </ul>
         </details>
       </div>
-      <ProductionControlPanel
-        productionId={job.id}
-        initialPaused={control.paused}
-        initialPausedStages={control.pausedStages ?? []}
-        currentStage={job.stage}
-        cancellationRequested={job.cancellationRequest?.status === "requested"}
-        reason={control.reason}
-        canControl={["super_admin", "editor"].includes(actor.role)}
-        globalPaused={automationSettings.globalPaused}
-        pauseOverride={pauseOverride}
-        selectionMode={job.selectionMode}
-        canGrantPauseOverride={actor.role === "super_admin"}
-      />
-      <ResearchRecoveryPanel
-        productionId={job.id}
-        canAuthorize={actor.role === "super_admin"}
-        authorization={recoveryAuthorization}
-        events={recoveryEvents}
-        eligible={recoveryEligibility.eligible}
-        eligibilityReason={recoveryEligibility.reason}
-      />
-      <section className="production-execution-history" aria-labelledby="execution-history-title">
-        <div>
-          <p className="eyebrow">PERSISTED OPERATIONS</p>
-          <h2 id="execution-history-title">Stage attempts</h2>
-          <p>
-            Operational progress is separate from editorial approval. AI completion never approves
-            or publishes a story.
-          </p>
-        </div>
-        {executions.length ? (
-          <ol>
-            {executions.map((execution) => (
-              <li key={execution.executionId} data-state={execution.status}>
-                <strong>
-                  {execution.executionClass === "authorized_recovery"
-                    ? "Authorized research recovery"
-                    : execution.stage.replaceAll("_", " ")}
-                </strong>
-                <span>
-                  Attempt {execution.attempt} · {execution.status.replaceAll("_", " ")}
-                </span>
-                {execution.errorCode && (
-                  <span>
-                    {execution.errorCode}: {execution.detail}
-                  </span>
-                )}
-                {execution.outputRef && <span>Artifact saved: {execution.outputRef}</span>}
-                {execution.providerStartedAt && (
-                  <span>Provider request started: {execution.providerStartedAt}</span>
-                )}
-                {execution.providerRequestId && (
-                  <span>Provider request reference: {execution.providerRequestId}</span>
-                )}
-                {execution.status === "uncertain" &&
-                  ["super_admin", "editor"].includes(actor.role) &&
-                  (execution.providerRequestId ? (
-                    <p role="status">
-                      The provider returned a response for this attempt. It cannot be marked as
-                      unexecuted or retried through this control; review the recorded failure.
-                    </p>
-                  ) : (
-                    <ResolveProviderOutcome
-                      productionId={job.id}
-                      executionId={execution.executionId}
-                    />
-                  ))}
-                <time dateTime={execution.updatedAt}>
-                  {new Date(execution.updatedAt).toLocaleString("en-KE", {
-                    timeZone: "Africa/Nairobi",
-                  })}
-                </time>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p>No persisted stage attempts yet.</p>
-        )}
-      </section>
-      <section className="production-execution-history" aria-labelledby="managed-exceptions-title">
-        <div>
-          <p className="eyebrow">ASSIGNMENT AND RESOLUTION</p>
-          <h2 id="managed-exceptions-title">Exception history</h2>
-          <p>
-            Assignments, investigation notes, evidence requests, retries and resolution decisions.
-          </p>
-        </div>
-        <ManagedExceptionDesk
-          rows={managedExceptions.records}
-          staff={managedExceptions.staff}
-          canManage={["super_admin", "editor"].includes(actor.role)}
-        />
-      </section>
       <details id="evidence-desk" className="production-stage-card" open={job.stage === "evidence"}>
         <summary>Evidence {activeStep > 0 ? "· completed" : "· current step"}</summary>
         <EvidenceWorkspace job={job} pack={evidencePack} role={actor.role} />
@@ -419,6 +323,107 @@ export default async function ProductionJobPage({ params }: { params: Promise<{ 
           />
         </div>
       )}
+      <details
+        className="desk-form-disclosure production-controls"
+        open={
+          control.paused ||
+          automationSettings.globalPaused ||
+          Boolean(job.issue) ||
+          executions.some((execution) => execution.status === "uncertain")
+        }
+      >
+        <summary>Pause, retry and problems</summary>
+        <ProductionControlPanel
+          productionId={job.id}
+          initialPaused={control.paused}
+          initialPausedStages={control.pausedStages ?? []}
+          currentStage={job.stage}
+          cancellationRequested={job.cancellationRequest?.status === "requested"}
+          reason={control.reason}
+          canControl={["super_admin", "editor"].includes(actor.role)}
+          globalPaused={automationSettings.globalPaused}
+          pauseOverride={pauseOverride}
+          selectionMode={job.selectionMode}
+          canGrantPauseOverride={actor.role === "super_admin"}
+        />
+        {(recoveryEligibility.eligible || recoveryAuthorization || recoveryEvents.length > 0) && (
+          <ResearchRecoveryPanel
+            productionId={job.id}
+            canAuthorize={actor.role === "super_admin"}
+            authorization={recoveryAuthorization}
+            events={recoveryEvents}
+            eligible={recoveryEligibility.eligible}
+            eligibilityReason={recoveryEligibility.reason}
+          />
+        )}
+        <section className="production-execution-history" aria-labelledby="execution-history-title">
+          <div>
+            <h2 id="execution-history-title">What ran</h2>
+            <p>Finishing a step never approves or publishes a story.</p>
+          </div>
+          {executions.length ? (
+            <ol>
+              {executions.map((execution) => (
+                <li key={execution.executionId} data-state={execution.status}>
+                  <strong>
+                    {execution.executionClass === "authorized_recovery"
+                      ? "Authorized research recovery"
+                      : execution.stage.replaceAll("_", " ")}
+                  </strong>
+                  <span>
+                    Attempt {execution.attempt} · {execution.status.replaceAll("_", " ")}
+                  </span>
+                  {execution.errorCode && (
+                    <span>
+                      {execution.errorCode}: {execution.detail}
+                    </span>
+                  )}
+                  {execution.outputRef && <span>Artifact saved: {execution.outputRef}</span>}
+                  {execution.providerStartedAt && (
+                    <span>Provider request started: {execution.providerStartedAt}</span>
+                  )}
+                  {execution.providerRequestId && (
+                    <span>Provider request reference: {execution.providerRequestId}</span>
+                  )}
+                  {execution.status === "uncertain" &&
+                    ["super_admin", "editor"].includes(actor.role) &&
+                    (execution.providerRequestId ? (
+                      <p role="status">
+                        The provider returned a response for this attempt. It cannot be marked as
+                        unexecuted or retried through this control; review the recorded failure.
+                      </p>
+                    ) : (
+                      <ResolveProviderOutcome
+                        productionId={job.id}
+                        executionId={execution.executionId}
+                      />
+                    ))}
+                  <time dateTime={execution.updatedAt}>
+                    {new Date(execution.updatedAt).toLocaleString("en-KE", {
+                      timeZone: "Africa/Nairobi",
+                    })}
+                  </time>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>Nothing has run yet.</p>
+          )}
+        </section>
+        <section
+          className="production-execution-history"
+          aria-labelledby="managed-exceptions-title"
+        >
+          <div>
+            <h2 id="managed-exceptions-title">Problems</h2>
+          </div>
+          <ManagedExceptionDesk
+            rows={managedExceptions.records}
+            staff={managedExceptions.staff}
+            canManage={["super_admin", "editor"].includes(actor.role)}
+          />
+        </section>
+      </details>
       <details className="desk-form-disclosure production-audit">
         <summary>Activity history</summary>
         <ol className="production-event-list">

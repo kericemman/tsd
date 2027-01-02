@@ -17,7 +17,6 @@ export default async function CollectorPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="OPERATIONS"
         title="Collection status"
         description="Check whether source collection needs attention. Retry a failed task after its cause is fixed."
       />
@@ -40,7 +39,7 @@ export default async function CollectorPage() {
                 <article className="desk-item" key={`${job.queue}:${job.id}`}>
                   <div className="desk-item-head">
                     <h2>{job.name.replaceAll("-", " ")}</h2>
-                    <span className="desk-status" data-state="failed">
+                    <span className="nr-status" data-status="failed">
                       Failed
                     </span>
                   </div>

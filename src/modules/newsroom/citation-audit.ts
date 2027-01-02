@@ -59,7 +59,7 @@ export function buildCitationAudit(
       findings.push({
         kind: "uncited_block",
         severity: "blocking",
-        message: `Body block ${index + 1} has no recorded source.`,
+        message: `Part ${index + 1} of the text has no source.`,
         blockIndex: index,
       });
     return [{ index, text: text.slice(0, 500), sourceIds: valid }];

@@ -34,10 +34,9 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="INCOMING LEAD"
         title={candidate.title}
-        description={`${candidate.sourceName} · ${candidate.region} · unverified`}
-        actions={<Link href="/newsroom/incoming">← Incoming leads</Link>}
+        description={`${candidate.sourceName} · ${candidate.region} · not checked yet`}
+        actions={<Link href="/newsroom/incoming">Back to topics</Link>}
       />
       <LeadReviewCard
         candidate={candidate}
@@ -48,11 +47,11 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
         canPrepare={["super_admin", "editor"].includes(actor.role)}
       />
       <details className="desk-form-disclosure">
-        <summary>Original source and lead details</summary>
+        <summary>The original report</summary>
         <p>{candidate.summary || "No summary supplied by the source."}</p>
         <p>
           <a href={candidate.canonicalUrl} target="_blank" rel="noopener noreferrer">
-            Open original source ↗
+            Read the original
           </a>
         </p>
         <p className="newsroom-note">
@@ -68,16 +67,12 @@ export default async function CandidatePage({ params }: { params: Promise<{ id: 
         </p>
       </details>
       <details className="desk-form-disclosure research-panel">
-        <summary>Related leads and research tools</summary>
+        <summary>Related topics</summary>
         <div className="research-heading">
-          <div>
-            <h2>Possible related leads</h2>
-          </div>
           <EmbedCandidateButton candidateId={id} />
         </div>
         <p className="newsroom-note">
-          Similarity helps find possible overlap. It does not prove that two leads describe the same
-          event or verify either source.
+          Finds topics that may be about the same news. Check them yourself.
         </p>
         {embedding && (
           <p className="newsroom-note">

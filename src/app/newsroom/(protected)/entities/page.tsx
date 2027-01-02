@@ -14,8 +14,7 @@ export default async function EntitiesPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="REFERENCE"
-        title="People and organisations"
+        title="People and companies"
         description="Keep names, aliases and official links consistent across coverage. Check each suggestion before marking it verified."
       />
       <div className="desk-section-head">
@@ -30,7 +29,7 @@ export default async function EntitiesPage() {
             <article className="desk-item" key={entity.id}>
               <div className="desk-item-head">
                 <h2>{entity.name}</h2>
-                <span className="desk-status" data-state={entity.status}>
+                <span className="nr-status" data-status={entity.status}>
                   {entity.status}
                 </span>
               </div>
@@ -42,14 +41,14 @@ export default async function EntitiesPage() {
                 <summary>Sources and review</summary>
                 <p>
                   <a href={entity.provenanceUrl} target="_blank" rel="noopener noreferrer">
-                    Supporting source ↗
+                    Supporting source
                   </a>
                   {entity.officialUrl && (
                     <>
                       {" "}
                       ·{" "}
                       <a href={entity.officialUrl} target="_blank" rel="noopener noreferrer">
-                        Official website ↗
+                        Official website
                       </a>
                     </>
                   )}

@@ -76,10 +76,9 @@ export function EditorialExceptionDesk({
     <section className="newsroom-panel exception-desk" aria-label="Editor exception desk">
       <div className="research-heading">
         <div>
-          <p className="eyebrow">HUMAN EDITOR REVIEW</p>
           <h2>Resolve before owner review</h2>
         </div>
-        <span className="desk-status" data-state={blockers.length ? "needs_attention" : "queued"}>
+        <span className="nr-status" data-status={blockers.length ? "needs_attention" : "queued"}>
           {blockers.length ? `${blockers.length} to resolve` : "Checks clear"}
         </span>
       </div>
@@ -90,7 +89,7 @@ export function EditorialExceptionDesk({
       </p>
       {storyId && (
         <p>
-          <Link href={`/newsroom/story/${storyId}`}>Open story editor →</Link>
+          <Link href={`/newsroom/story/${storyId}`}>Open story editor</Link>
         </p>
       )}
       {blockers.length > 0 && (
@@ -185,7 +184,7 @@ export function EditorialExceptionDesk({
       {storyId && (
         <p>
           <Link href={`/newsroom/story/${storyId}`}>
-            Open story editor and choose Ready for owner →
+            Open story editor and choose Ready for owner
           </Link>
         </p>
       )}

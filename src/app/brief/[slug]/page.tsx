@@ -25,7 +25,7 @@ export default async function BriefPage({ params }: Props) {
   if (!brief) notFound();
   return (
     <PageFrame>
-      <PageHeading eyebrow="TSD Brief" title={brief.title} description={brief.standfirst} />
+      <PageHeading title={brief.title} description={brief.standfirst} />
       <div className="site-shell standard-content brief-items">
         <p className="article-meta">
           <time dateTime={brief.publishedAt}>
@@ -35,9 +35,8 @@ export default async function BriefPage({ params }: Props) {
             }).format(new Date(brief.publishedAt))}
           </time>
         </p>
-        {brief.items.map((item, index) => (
+        {brief.items.map((item) => (
           <article key={item.id}>
-            <p className="eyebrow">{String(index + 1).padStart(2, "0")}</p>
             <h2>
               {item.articleSlug ? (
                 <Link href={`/article/${item.articleSlug}`}>{item.headline}</Link>

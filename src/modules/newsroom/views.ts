@@ -1,7 +1,7 @@
 import { editorialStatusSchema, type EditorialStatus } from "@/modules/editorial/contracts";
 
 export const storyViews = [
-  { key: "all", label: "All stories", statuses: [] },
+  { key: "all", label: "All", statuses: [] },
   {
     key: "approvals",
     label: "Needs approval",
@@ -37,7 +37,7 @@ export function resolveStoryView(
       label: legacy.data.replaceAll("_", " "),
       statuses: [legacy.data],
     };
-  return { key: "all", label: "All stories", statuses: [] };
+  return { key: "all", label: "All", statuses: [] };
 }
 
 export function countStoryView(
@@ -48,3 +48,21 @@ export function countStoryView(
     ? statuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0)
     : Object.values(counts).reduce((sum, value) => sum + (value ?? 0), 0);
 }
+
+/** Workflow states in everyday words. */
+export const statusLabels: Record<EditorialStatus, string> = {
+  idea: "Idea",
+  candidate: "Idea",
+  researching: "Research",
+  draft: "Draft",
+  editorial_review: "In review",
+  ready_for_review: "Needs approval",
+  owner_review: "Needs approval",
+  approved: "Approved",
+  scheduled: "Scheduled",
+  published: "Published",
+  hold: "On hold",
+  rejected: "Rejected",
+  archived: "Archived",
+  updated: "Published, updated",
+};

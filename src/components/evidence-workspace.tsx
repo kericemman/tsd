@@ -74,8 +74,7 @@ export function EvidenceWorkspace({
     <section className="evidence-workspace" aria-labelledby="evidence-title">
       <div className="evidence-workspace-heading">
         <div>
-          <p className="eyebrow">EVIDENCE DESK</p>
-          <h2 id="evidence-title">Source-backed evidence pack</h2>
+          <h2 id="evidence-title">Sources and facts</h2>
           <p>
             Save exact extracts and connect every proposed fact to the document that contains it.
           </p>
@@ -83,7 +82,7 @@ export function EvidenceWorkspace({
         <span className="lead-review-state">{pack?.status ?? "Not started"}</span>
       </div>
       {message && (
-        <p role="alert" className="form-error evidence-error">
+        <p role="alert" className="form-error form-error">
           {message}
         </p>
       )}
@@ -143,7 +142,7 @@ export function EvidenceWorkspace({
                         })}
                       </small>
                       <a href={document.url} target="_blank" rel="noopener noreferrer">
-                        Open exact source ↗
+                        Open exact source
                       </a>
                       {editable && (
                         <button

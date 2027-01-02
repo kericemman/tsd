@@ -18,10 +18,9 @@ export default async function ClustersPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="SOURCES & LEADS"
         title="Related leads"
         description="Possible reports about the same event, grouped for easier review. Grouping does not verify a claim."
-        actions={<Link href="/newsroom/incoming">Incoming leads →</Link>}
+        actions={<Link href="/newsroom/incoming">Incoming leads</Link>}
       />
       <div className="desk-section-head">
         <div>
@@ -37,7 +36,7 @@ export default async function ClustersPage() {
                 <h2>
                   <Link href={`/newsroom/clusters/${cluster.id}`}>{cluster.title}</Link>
                 </h2>
-                <span className="desk-status" data-state={cluster.verificationState}>
+                <span className="nr-status" data-status={cluster.verificationState}>
                   {cluster.verificationState.replaceAll("_", " ")}
                 </span>
               </div>
@@ -57,7 +56,7 @@ export default async function ClustersPage() {
                 </span>
               </div>
               <div className="desk-item-actions">
-                <Link href={`/newsroom/clusters/${cluster.id}`}>Review group →</Link>
+                <Link href={`/newsroom/clusters/${cluster.id}`}>Review group</Link>
               </div>
             </article>
           ))}

@@ -44,6 +44,6 @@ export default async function ArticlePage({ params }: Props) {
     ...new Map([...sameSection, ...latest].map((story) => [story.id, story])).values(),
   ]
     .filter((story) => story.id !== article.id)
-    .slice(0, 4);
+    .slice(0, 5);
   return <ArticleView article={article} related={related} shareable />;
 }

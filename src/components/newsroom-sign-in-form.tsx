@@ -26,7 +26,7 @@ export function NewsroomSignInForm() {
         minLength={1}
       />
       <AuthSubmitButton pending={pending} pendingLabel="Signing in…">
-        Sign in <span aria-hidden="true">→</span>
+        Sign in
       </AuthSubmitButton>
     </form>
   );

@@ -17,8 +17,7 @@ export default async function SubmissionsPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="READER INPUT"
-        title="Submissions"
+        title="Reader tips"
         description="Review tips sent to Tech Stories Daily. Treat every submission as a lead until independently checked."
       />
       <div className="desk-section-head">
@@ -33,7 +32,7 @@ export default async function SubmissionsPage() {
             <article className="desk-item" key={item.id}>
               <div className="desk-item-head">
                 <h2>{item.headline}</h2>
-                <span className="desk-status" data-state={item.status}>
+                <span className="nr-status" data-status={item.status}>
                   {item.status.replaceAll("_", " ")}
                 </span>
               </div>

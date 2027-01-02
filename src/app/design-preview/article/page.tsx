@@ -13,13 +13,12 @@ export default function ArticleDesignPreview() {
       <SiteHeader preview />
       <div className="preview-note">
         <div className="site-shell">
-          DESIGN PREVIEW · Fictional layout sample · Not published reporting
+          Design preview. This is a fictional layout sample, not published reporting.
         </div>
       </div>
-      <main id="main-content" className="site-shell article-layout">
+      <main id="main-content" className="site-shell article">
         <article>
           <header className="article-head">
-            <p className="eyebrow">Explainer · Layout sample</p>
             <h1>How Tech Stories Daily will explain the developments that matter</h1>
             <p className="standfirst">
               A demonstration of the reading experience, showing the hierarchy for context, evidence
@@ -31,8 +30,7 @@ export default function ArticleDesignPreview() {
               <span>4 min read</span>
             </div>
           </header>
-          <hr className="article-rule" />
-          <figure className="media-placeholder">
+          <figure className="article-media">
             <div className="media-frame" role="img" aria-label="Empty hero media placement preview">
               Approved hero media placement
             </div>
@@ -80,29 +78,18 @@ export default function ArticleDesignPreview() {
             </p>
           </div>
           <section className="sources" aria-labelledby="sources-heading">
-            <h2 id="sources-heading">Sources &amp; further reading</h2>
+            <h2 id="sources-heading">Sources</h2>
             <p>
               In published stories, this section is generated from actual stored source
               relationships. No sources are attached to this fictional layout sample.
             </p>
           </section>
-          <div className="correction-placeholder">
+          <div className="correction-notice">
             <strong>Correction notice placement</strong>When a material published fact changes, the
             article will show a dated public note linked to its revision record. This preview
             contains no correction.
           </div>
         </article>
-        <aside className="article-aside" aria-label="Article context">
-          <h2>At a glance</h2>
-          <p>
-            Reading should be calm. A short context rail can help on large screens, then follow the
-            article naturally on mobile.
-          </p>
-          <div className="source-placeholder">
-            Source strength, uncertainty and related coverage will appear here only when backed by
-            real newsroom data.
-          </div>
-        </aside>
       </main>
     </>
   );

@@ -46,21 +46,20 @@ export function CitationHandoffPanel({
 
   return (
     <section className="newsroom-panel citation-handoff-panel" aria-label="Citation handoff">
-      <p className="eyebrow">CURRENT ACTION · CITATIONS</p>
       <h2>Review sources and continue</h2>
       <p>
         Review the article and its source passages for revision {revision}. The automated audit
         finds structural warnings; it does not establish that the claims are true.
       </p>
       <Link className="citation-review-link" href={`/newsroom/story/${storyId}/review`}>
-        Read article and citation audit →
+        Read article and citation audit
       </Link>
       {sources.length > 0 && (
         <ul className="citation-source-list">
           {sources.map((source) => (
             <li key={source.id}>
               <a href={source.url} target="_blank" rel="noopener noreferrer">
-                {source.title} ↗
+                {source.title}
               </a>
               <small>{source.publisher}</small>
             </li>

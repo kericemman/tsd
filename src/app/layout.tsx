@@ -1,9 +1,12 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/newsreader/wght.css";
-import "@fontsource-variable/newsreader/wght-italic.css";
-import "@fontsource-variable/manrope/wght.css";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/instrument-serif/400-italic.css";
+import "@fontsource-variable/source-serif-4/wght.css";
+import "@fontsource-variable/source-sans-3/wght.css";
+import "@fontsource-variable/source-sans-3/wght-italic.css";
 import "./globals.css";
 import "./publication.css";
+import "./newsroom.css";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
 

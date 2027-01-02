@@ -29,7 +29,6 @@ export default async function ClusterPage({
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="Story lead"
         title={data.cluster.title}
         description={`${data.candidates.length} related sources. Check each source before using it in a story.`}
         actions={<Link href="/newsroom/clusters">Back to story leads</Link>}
@@ -37,7 +36,6 @@ export default async function ClusterPage({
       <section className="newsroom-panel research-panel" aria-labelledby="research-title">
         <div className="research-heading">
           <div>
-            <p className="eyebrow">EDITORIAL INTELLIGENCE</p>
             <h2 id="research-title">Research starting point</h2>
           </div>
           <form action={`/api/newsroom/clusters/${encodeURIComponent(id)}/research`} method="post">
@@ -80,7 +78,7 @@ export default async function ClusterPage({
                     <em>{lead.caveat}</em>{" "}
                     {candidate && (
                       <a href={candidate.canonicalUrl} target="_blank" rel="noopener noreferrer">
-                        Open source ↗
+                        Open source
                       </a>
                     )}
                   </li>
@@ -123,7 +121,7 @@ export default async function ClusterPage({
             <p>{candidate.summary || "No summary supplied by the source."}</p>
             <p>
               <a href={candidate.canonicalUrl} target="_blank" rel="noopener noreferrer">
-                Original source ↗
+                Original source
               </a>
             </p>
             <details className="desk-disclosure">

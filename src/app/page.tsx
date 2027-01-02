@@ -1,34 +1,30 @@
 import Link from "next/link";
 import {
+  HeadlineList,
   HowWeReport,
   LeadStory,
   PageFrame,
-  SectionDirectory,
+  SectionHeading,
+  StoryCard,
   StoryRow,
 } from "@/components/publication-ui";
-import { formatEditionDate } from "@/modules/publication/presentation";
+import { brand } from "@/modules/domain/brand";
 import { publicFeatures } from "@/modules/publication/features";
+import { arrangeFrontPage } from "@/modules/publication/front-page";
 import { publicationRepository } from "@/modules/publication/repository";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [stories, briefs] = await Promise.all([
-    publicationRepository.listStories({ limit: 10 }),
+    publicationRepository.listStories({ limit: 40 }),
     publicationRepository.listBriefs(1),
   ]);
-  const lead = stories[0];
+  const { lead, beside, latest, feature, sections, more } = arrangeFrontPage(stories);
   const features = publicFeatures();
-  const beside = stories.slice(1, 4);
-  const latest = stories.slice(4);
   return (
     <PageFrame>
-      <section className="home-intro site-shell">
-        <h1>
-          Too much is happening in technology. <em>You don&apos;t need all of it.</em>
-        </h1>
-        <p>{formatEditionDate(new Date())}</p>
-      </section>
+      <h1 className="visually-hidden">{brand.name}</h1>
       <div className="site-shell home-front">
         {lead ? (
           <LeadStory story={lead} />
@@ -41,26 +37,39 @@ export default async function HomePage() {
             </p>
           </div>
         )}
-        {beside.length ? (
+        {beside.length > 0 && (
           <div className="home-beside">
             {beside.map((story) => (
-              <StoryRow key={story.id} story={story} compact />
+              <StoryCard key={story.id} story={story} />
             ))}
           </div>
+        )}
+        {latest.length > 0 ? (
+          <section className="home-latest" aria-labelledby="latest-title">
+            <SectionHeading id="latest-title" title="Latest" />
+            <HeadlineList stories={latest} />
+            <Link className="see-all" href="/latest">
+              See all latest stories
+            </Link>
+          </section>
         ) : (
           <HowWeReport />
         )}
       </div>
-      {latest.length > 0 && (
-        <section className="site-shell home-latest" aria-labelledby="latest-title">
-          <div className="section-heading">
-            <h2 id="latest-title">More stories</h2>
-            <Link href="/latest">See all stories</Link>
-          </div>
-          <div className="home-latest-grid">
-            {latest.map((story) => (
-              <StoryRow key={story.id} story={story} />
+      {feature && (
+        <section className="site-shell home-block" aria-labelledby="feature-title">
+          <SectionHeading id="feature-title" title={feature.label} href={`/${feature.slug}`} />
+          <div className="home-feature">
+            {feature.stories.slice(0, 2).map((story) => (
+              <StoryCard key={story.id} story={story} inSection />
             ))}
+            {feature.stories.length > 2 && (
+              <div className="story-rows">
+                {feature.stories.slice(2).map((story) => (
+                  <StoryRow key={story.id} story={story} inSection />
+                ))}
+              </div>
+            )}
           </div>
         </section>
       )}
@@ -68,8 +77,7 @@ export default async function HomePage() {
         <aside className="site-shell home-side">
           {features.brief && (
             <section>
-              <p className="eyebrow">TSD Brief</p>
-              <h2>Make sense of the day.</h2>
+              <h2>TSD Brief</h2>
               {briefs[0] ? (
                 <Link href={`/brief/${briefs[0].slug}`}>{briefs[0].title}</Link>
               ) : (
@@ -77,59 +85,80 @@ export default async function HomePage() {
                   The daily briefing will appear here once the newsroom publishes its first edition.
                 </p>
               )}
-              <Link href="/brief">
-                Explore the brief <span aria-hidden="true">→</span>
-              </Link>
+              <Link href="/brief">See all briefs</Link>
             </section>
           )}
           {features.forYou && (
             <section>
-              <p className="eyebrow">Focus</p>
               <h2>What matters to you?</h2>
               <p>
                 Follow the topics and roles that shape your work. Personalization will be available
                 as accounts open.
               </p>
-              <Link href="/for-you">
-                About For You <span aria-hidden="true">→</span>
-              </Link>
+              <Link href="/for-you">About For You</Link>
             </section>
           )}
         </aside>
       )}
-      <section className="site-shell home-sections" aria-labelledby="sections-title">
-        <div className="section-heading">
-          <h2 id="sections-title">Browse by section</h2>
-        </div>
-        <SectionDirectory />
-      </section>
-      {beside.length > 0 && (
-        <div className="site-shell home-report">
-          <HowWeReport />
+      {process.env.EMAIL_SIGNUP_OPEN === "true" && (
+        <section
+          className="site-shell email-signup"
+          id="daily-email"
+          aria-labelledby="email-signup-title"
+        >
+          <div>
+            <h2 id="email-signup-title">The day’s tech news in one email</h2>
+            <p>Simple English, every day. Free.</p>
+          </div>
+          <form method="post" action="/api/email/signup">
+            <label htmlFor="email-signup">Email address</label>
+            <div>
+              <input id="email-signup" name="email" type="email" required autoComplete="email" />
+              <button type="submit">Sign up</button>
+            </div>
+            <label>
+              <input name="consent" type="checkbox" value="yes" required />
+              <span>
+                I agree to receive the free Tech Stories Daily email each day. I can unsubscribe at
+                any time.
+              </span>
+            </label>
+            <input
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              style={{ position: "absolute", left: "-9999px" }}
+            />
+            <p>Check your inbox to confirm your subscription.</p>
+          </form>
+        </section>
+      )}
+      {sections.length > 0 && (
+        <div className="site-shell home-block home-columns">
+          {sections.map((section) => (
+            <section key={section.slug} aria-labelledby={`${section.slug}-title`}>
+              <SectionHeading
+                id={`${section.slug}-title`}
+                title={section.label}
+                href={`/${section.slug}`}
+              />
+              <div className="story-rows">
+                {section.stories.map((story) => (
+                  <StoryRow key={story.id} story={story} inSection />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       )}
-      {process.env.EMAIL_SIGNUP_OPEN === "true" && (
-        <section className="newsletter-tease">
-          <div className="site-shell">
-            <p className="eyebrow">Free daily email</p>
-            <h2>The day’s tech news, explained simply.</h2>
-            <form method="post" action="/api/email/signup">
-              <label htmlFor="email-signup">Email address</label>
-              <input id="email-signup" name="email" type="email" required autoComplete="email" />
-              <label>
-                <input name="consent" type="checkbox" value="yes" required /> I agree to receive the
-                free Tech Stories Daily email each day. I can unsubscribe at any time.
-              </label>
-              <input
-                name="website"
-                tabIndex={-1}
-                autoComplete="off"
-                aria-hidden="true"
-                style={{ position: "absolute", left: "-9999px" }}
-              />
-              <button type="submit">Subscribe</button>
-              <p>Check your inbox to confirm your subscription.</p>
-            </form>
+      {more.length > 0 && (
+        <section className="site-shell home-block" aria-labelledby="more-title">
+          <SectionHeading id="more-title" title="More stories" href="/latest" />
+          <div className="story-rows story-rows-two">
+            {more.map((story) => (
+              <StoryRow key={story.id} story={story} />
+            ))}
           </div>
         </section>
       )}

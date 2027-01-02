@@ -4,7 +4,7 @@ import { SiteHeader } from "@/components/site-header";
 import { JsonLd } from "@/components/json-ld";
 import type { StorySummary } from "@/modules/publication/repository";
 import { categories } from "@/modules/publication/categories";
-import { categoryLabel, formatStoryDate, storyTypeLabel } from "@/modules/publication/presentation";
+import { categoryLabel, formatStoryAge, storyTypeLabel } from "@/modules/publication/presentation";
 import { publicFeatures } from "@/modules/publication/features";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
@@ -46,15 +46,18 @@ export function SiteFooter() {
             <p>Clear, verified technology news and intelligence for Kenya, Africa and the world.</p>
           </div>
           <nav aria-label="Explore coverage">
-            <h2>Explore</h2>
-            <Link href="/latest">Latest stories</Link>
-            <Link href="/kenya">Kenya tech</Link>
-            <Link href="/africa">Africa tech</Link>
-            <Link href="/ai">Artificial intelligence</Link>
+            <h2>Sections</h2>
+            <div className="footer-sections">
+              {categories.map((category) => (
+                <Link key={category.slug} href={`/${category.slug}`}>
+                  {category.label}
+                </Link>
+              ))}
+            </div>
             {features.brief && <Link href="/brief">TSD Brief</Link>}
           </nav>
           <nav aria-label={`About ${brand.name}`}>
-            <h2>About us</h2>
+            <h2>About</h2>
             <Link href="/about">Our newsroom</Link>
             <Link href="/editorial-policy">Editorial policy</Link>
             <Link href="/corrections">Corrections</Link>
@@ -81,18 +84,9 @@ export function SiteFooter() {
   );
 }
 
-export function PageHeading({
-  eyebrow,
-  title,
-  description,
-}: {
-  eyebrow?: string;
-  title: string;
-  description?: string;
-}) {
+export function PageHeading({ title, description }: { title: string; description?: string }) {
   return (
     <header className="page-heading site-shell">
-      {eyebrow && <p className="eyebrow">{eyebrow}</p>}
       <h1>{title}</h1>
       {description && <p>{description}</p>}
     </header>
@@ -110,98 +104,155 @@ export function EmptyCoverage({
     <div className="empty-coverage">
       <h2>{title}</h2>
       <p>{detail}</p>
-      <Link href="/about">
-        How Tech Stories Daily works <span aria-hidden="true">→</span>
-      </Link>
+      <Link href="/about">How Tech Stories Daily works</Link>
     </div>
   );
 }
 
-export function StoryLabel({ category, type }: { category: string; type: string }) {
-  const typeLabel = storyTypeLabel(type, category);
+/**
+ * Section, story type and age on one line, such as "Kenya · Explainer · 2 hrs ago".
+ * `inSection` leaves the section out where the page or block already says it.
+ */
+export function StoryMeta({ story, inSection }: { story: StorySummary; inSection?: boolean }) {
+  const typeLabel = storyTypeLabel(story.type, story.category);
   return (
-    <p className="story-label">
-      <Link href={`/${category}`}>{categoryLabel(category)}</Link>
+    <p className="story-meta">
+      {!inSection && <Link href={`/${story.category}`}>{categoryLabel(story.category)}</Link>}
       {typeLabel && <span>{typeLabel}</span>}
+      <time dateTime={story.publishedAt}>{formatStoryAge(story.publishedAt)}</time>
     </p>
   );
 }
 
-export function StoryRow({ story, compact = false }: { story: StorySummary; compact?: boolean }) {
+/** The headline beside it is the link, so keyboards and screen readers skip the picture. */
+function StoryPicture({ story, priority }: { story: StorySummary; priority?: boolean }) {
+  if (!story.hero) return null;
   return (
-    <article className={compact ? "story-row story-row-compact" : "story-row"}>
+    <Link
+      className="story-picture"
+      href={`/article/${story.slug}`}
+      tabIndex={-1}
+      aria-hidden="true"
+    >
+      <Image
+        src={story.hero.src}
+        alt=""
+        width={story.hero.width}
+        height={story.hero.height}
+        priority={priority}
+        unoptimized
+      />
+    </Link>
+  );
+}
+
+/** One line in a list: headline on the left, small picture on the right. */
+export function StoryRow({
+  story,
+  summary = false,
+  inSection,
+}: {
+  story: StorySummary;
+  summary?: boolean;
+  inSection?: boolean;
+}) {
+  return (
+    <article className={summary ? "story-row story-row-summary" : "story-row"}>
       <div>
-        <StoryLabel category={story.category} type={story.type} />
         <h3>
           <Link href={`/article/${story.slug}`}>{story.headline}</Link>
         </h3>
-        {!compact && <p>{story.standfirst}</p>}
-        <small>
-          <time dateTime={story.publishedAt}>{formatStoryDate(story.publishedAt)}</time>
-        </small>
+        {summary && <p className="story-summary">{story.standfirst}</p>}
+        <StoryMeta story={story} inSection={inSection} />
       </div>
-      {story.hero && (
-        // The headline is the link; the picture repeats it, so keyboards and screen readers skip it.
-        <Link
-          className="story-thumb"
-          href={`/article/${story.slug}`}
-          tabIndex={-1}
-          aria-hidden="true"
-        >
-          <Image
-            src={story.hero.src}
-            alt=""
-            width={story.hero.width}
-            height={story.hero.height}
-            unoptimized
-          />
-        </Link>
-      )}
+      <StoryPicture story={story} />
     </article>
   );
 }
 
-export function StoryList({ stories }: { stories: StorySummary[] }) {
+/** Picture on top, headline below. */
+export function StoryCard({ story, inSection }: { story: StorySummary; inSection?: boolean }) {
+  return (
+    <article className="story-card">
+      <StoryPicture story={story} />
+      <h3>
+        <Link href={`/article/${story.slug}`}>{story.headline}</Link>
+      </h3>
+      <StoryMeta story={story} inSection={inSection} />
+    </article>
+  );
+}
+
+/** Headlines with their age and no pictures, for a narrow column. */
+export function HeadlineList({ stories }: { stories: StorySummary[] }) {
+  return (
+    <ul className="headline-list">
+      {stories.map((story) => (
+        <li key={story.id}>
+          <time dateTime={story.publishedAt}>{formatStoryAge(story.publishedAt)}</time>
+          <h3>
+            <Link href={`/article/${story.slug}`}>{story.headline}</Link>
+          </h3>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function SectionHeading({ id, title, href }: { id: string; title: string; href?: string }) {
+  return (
+    <div className="section-heading">
+      <h2 id={id}>{title}</h2>
+      {href && (
+        <Link href={href} aria-label={`See all: ${title}`}>
+          See all
+        </Link>
+      )}
+    </div>
+  );
+}
+
+export function StoryList({
+  stories,
+  inSection,
+}: {
+  stories: StorySummary[];
+  inSection?: boolean;
+}) {
   if (!stories.length) return <EmptyCoverage />;
   return (
     <div className="story-list">
       {stories.map((story) => (
-        <StoryRow key={story.id} story={story} />
+        <StoryRow key={story.id} story={story} summary inSection={inSection} />
       ))}
     </div>
   );
 }
 
 /** The main story of a page, with its picture when it has one. */
-export function LeadStory({ story }: { story: StorySummary }) {
+export function LeadStory({
+  story,
+  wide = false,
+  inSection,
+}: {
+  story: StorySummary;
+  wide?: boolean;
+  inSection?: boolean;
+}) {
   return (
-    <article className={story.hero ? "lead-story" : "lead-story lead-story-text"}>
-      {story.hero && (
-        <Link
-          className="lead-picture"
-          href={`/article/${story.slug}`}
-          tabIndex={-1}
-          aria-hidden="true"
-        >
-          <Image
-            src={story.hero.src}
-            alt=""
-            width={story.hero.width}
-            height={story.hero.height}
-            priority
-            unoptimized
-          />
-        </Link>
-      )}
-      <StoryLabel category={story.category} type={story.type} />
-      <h2>
-        <Link href={`/article/${story.slug}`}>{story.headline}</Link>
-      </h2>
-      <p>{story.standfirst}</p>
-      <small>
-        {story.authorName} ·{" "}
-        <time dateTime={story.publishedAt}>{formatStoryDate(story.publishedAt)}</time>
-      </small>
+    <article
+      className={["lead-story", wide && "lead-story-wide", !story.hero && "lead-story-text"]
+        .filter(Boolean)
+        .join(" ")}
+    >
+      <StoryPicture story={story} priority />
+      <div>
+        <h2>
+          <Link href={`/article/${story.slug}`}>{story.headline}</Link>
+        </h2>
+        <p className="story-summary">{story.standfirst}</p>
+        <StoryMeta story={story} inSection={inSection} />
+      </div>
     </article>
   );
 }

@@ -7,9 +7,17 @@ import type {
   RichTextPart,
   StorySummary,
 } from "@/modules/publication/repository";
-import { PageFrame, StoryLabel, StoryRow } from "./publication-ui";
+import { PageFrame, SectionHeading, StoryRow } from "./publication-ui";
 import { ShareStory } from "./share-story";
-import { formatLongDate, wasUpdatedLater } from "@/modules/publication/presentation";
+import {
+  categoryLabel,
+  formatLongDate,
+  formatStoryMoment,
+  storyTypeLabel,
+  wasUpdatedLater,
+} from "@/modules/publication/presentation";
+import { authenticityHeading, whyItMattersHeading } from "@/modules/publication/story-headings";
+import { layoutStory } from "@/modules/publication/story-layout";
 import { JsonLd } from "./json-ld";
 import { brand, publicByline } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
@@ -156,9 +164,12 @@ export function ArticleView({
   related?: StorySummary[];
   shareable?: boolean;
 }) {
-  const outline = article.blocks.flatMap((block) =>
+  const { matters, body, confidence } = layoutStory(article.blocks);
+  const outline = body.flatMap((block) =>
     block.kind === "heading" && block.level === 2 ? [{ id: block.id, text: block.text }] : [],
   );
+  const typeLabel = storyTypeLabel(article.type, article.category);
+  const [next, ...others] = related;
   const canonical = `${publicSiteUrl()}/article/${encodeURIComponent(article.slug)}`;
   const byline = publicByline(article.authorName);
   const schema = {
@@ -185,121 +196,142 @@ export function ArticleView({
   return (
     <PageFrame>
       <JsonLd data={schema} />
-      <div className="site-shell article-layout">
-        <article>
-          <header className="article-head">
-            <StoryLabel category={article.category} type={article.type} />
-            <h1>{article.headline}</h1>
-            <p className="standfirst">{article.standfirst}</p>
-            <div className="article-meta">
+      <article className="site-shell article">
+        <header className="article-head">
+          <p className="story-meta">
+            <Link href={`/${article.category}`}>{categoryLabel(article.category)}</Link>
+            {typeLabel && <span>{typeLabel}</span>}
+            <span>{article.readingMinutes} min read</span>
+          </p>
+          <h1>{article.headline}</h1>
+          {matters.length === 0 && <p className="standfirst">{article.standfirst}</p>}
+          <div className="article-byline">
+            <p>
               <span>By {article.authorName}</span>
-              <time dateTime={article.publishedAt}>
-                Published {formatLongDate(article.publishedAt)}
-              </time>
+              <time dateTime={article.publishedAt}>{formatStoryMoment(article.publishedAt)}</time>
               {wasUpdatedLater(article.publishedAt, article.updatedAt) && (
                 <time dateTime={article.updatedAt}>
                   Updated {formatLongDate(article.updatedAt)}
                 </time>
               )}
-              <span>{article.readingMinutes} min read</span>
-            </div>
+            </p>
             {shareable && <ShareStory url={canonical} headline={article.headline} />}
-          </header>
-          {article.hero && (
-            <figure className="article-media hero-media">
-              <Image
-                src={article.hero.src}
-                alt={article.hero.alt}
-                width={article.hero.width}
-                height={article.hero.height}
-                priority
-                unoptimized
-                sizes="(max-width: 800px) 100vw, 760px"
-              />
-              {article.hero.caption && (
-                <figcaption>
-                  {article.hero.caption}
-                  {article.hero.credit && ` · ${article.hero.credit}`}
-                </figcaption>
-              )}
-            </figure>
-          )}
-          {!article.hero && <hr className="article-rule" />}
-          <div className="article-body">
-            {article.blocks.map((block) => (
+          </div>
+        </header>
+        {article.hero && (
+          <figure className="article-media article-hero">
+            <Image
+              src={article.hero.src}
+              alt={article.hero.alt}
+              width={article.hero.width}
+              height={article.hero.height}
+              priority
+              unoptimized
+              sizes="(max-width: 860px) 100vw, 860px"
+            />
+            {article.hero.caption && (
+              <figcaption>
+                {article.hero.caption}
+                {article.hero.credit && ` · ${article.hero.credit}`}
+              </figcaption>
+            )}
+          </figure>
+        )}
+        {matters.length > 0 && (
+          <div className="story-boxes">
+            <section aria-labelledby="happened-heading">
+              <h2 id="happened-heading">What happened</h2>
+              <p>{article.standfirst}</p>
+            </section>
+            <section className="story-box-matters" aria-labelledby="matters-heading">
+              <h2 id="matters-heading">{whyItMattersHeading}</h2>
+              {matters.map((block) => (
+                <ArticleContentBlock key={block.id} block={block} sources={article.sources} />
+              ))}
+            </section>
+          </div>
+        )}
+        {outline.length > 4 && (
+          <nav className="article-outline" aria-labelledby="outline-heading">
+            <h2 id="outline-heading">In this story</h2>
+            <ol>
+              {outline.map((item) => (
+                <li key={item.id}>
+                  <a href={`#${item.id}`}>{item.text}</a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+        )}
+        <div className="article-body">
+          {body.map((block) => (
+            <ArticleContentBlock key={block.id} block={block} sources={article.sources} />
+          ))}
+        </div>
+        {confidence.length > 0 && (
+          <section className="story-confidence" aria-labelledby="confidence-heading">
+            <h2 id="confidence-heading">{authenticityHeading}</h2>
+            {confidence.map((block) => (
               <ArticleContentBlock key={block.id} block={block} sources={article.sources} />
             ))}
-          </div>
-          {article.correction && (
-            <aside className="correction-notice">
-              <h2>Correction</h2>
-              <time dateTime={article.correction.publishedAt}>
-                {formatLongDate(article.correction.publishedAt)}
-              </time>
-              <p>{article.correction.note}</p>
-            </aside>
-          )}
-          <section className="sources" aria-labelledby="sources-heading">
-            <h2 id="sources-heading">Sources &amp; further reading</h2>
-            {article.sources.length ? (
-              <ol>
-                {article.sources.map((source) => (
-                  <li key={source.id} id={`source-${source.number}`}>
-                    <a href={source.url} target="_blank" rel="noopener noreferrer">
-                      {source.publisher}: {source.title}
-                    </a>
-                    <span>{source.authority}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : (
-              <p>No source records are attached to this article.</p>
-            )}
           </section>
-          {article.topics.length > 0 && (
-            <nav className="article-topics" aria-label="Article topics">
-              {article.topics.map((topic) => (
-                <Link href={`/topic/${topic.slug}`} key={topic.slug}>
-                  {topic.label}
-                </Link>
-              ))}
-            </nav>
-          )}
-        </article>
-        {(outline.length > 1 || article.sources.length > 0) && (
-          <aside className="article-aside" aria-label="About this story">
-            {outline.length > 1 && (
-              <nav aria-labelledby="outline-heading">
-                <h2 id="outline-heading">In this story</h2>
-                <ol>
-                  {outline.map((item) => (
-                    <li key={item.id}>
-                      <a href={`#${item.id}`}>{item.text}</a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            )}
-            {article.sources.length > 0 && (
-              <p>
-                <a href="#sources-heading">
-                  {article.sources.length} {article.sources.length === 1 ? "source" : "sources"}
-                </a>{" "}
-                listed with this story
-              </p>
-            )}
+        )}
+        {article.correction && (
+          <aside className="correction-notice">
+            <h2>Correction</h2>
+            <time dateTime={article.correction.publishedAt}>
+              {formatLongDate(article.correction.publishedAt)}
+            </time>
+            <p>{article.correction.note}</p>
           </aside>
         )}
-      </div>
-      {related.length > 0 && (
-        <section className="site-shell article-related" aria-labelledby="related-heading">
-          <div className="section-heading">
-            <h2 id="related-heading">Read next</h2>
-            <Link href="/latest">See all stories</Link>
-          </div>
-          <div className="home-latest-grid">
-            {related.map((story) => (
-              <StoryRow key={story.id} story={story} compact />
+        <section className="sources" aria-labelledby="sources-heading">
+          <h2 id="sources-heading">Sources</h2>
+          {article.sources.length ? (
+            <ol>
+              {article.sources.map((source) => (
+                <li key={source.id} id={`source-${source.number}`}>
+                  <a href={source.url} target="_blank" rel="noopener noreferrer">
+                    {source.publisher}: {source.title}
+                  </a>
+                  <span>{source.authority}</span>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>No source records are attached to this article.</p>
+          )}
+        </section>
+        {article.topics.length > 0 && (
+          <nav className="article-topics" aria-label="Article topics">
+            {article.topics.map((topic) => (
+              <Link href={`/topic/${topic.slug}`} key={topic.slug}>
+                {topic.label}
+              </Link>
+            ))}
+          </nav>
+        )}
+        {next && (
+          <Link className="next-story" href={`/article/${next.slug}`}>
+            <span>
+              <small>Next story</small>
+              <strong>{next.headline}</strong>
+            </span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </Link>
+        )}
+      </article>
+      {others.length > 0 && (
+        <section
+          className="site-shell home-block article-related"
+          aria-labelledby="related-heading"
+        >
+          <SectionHeading id="related-heading" title="More stories" href="/latest" />
+          <div className="story-rows story-rows-two">
+            {others.map((story) => (
+              <StoryRow key={story.id} story={story} />
             ))}
           </div>
         </section>

@@ -247,7 +247,7 @@ export function PremiumPreferencesForm({ profile }: Props) {
         )}
         {step < steps.length - 1 ? (
           <button type="button" onClick={next}>
-            Continue <span aria-hidden="true">→</span>
+            Continue
           </button>
         ) : (
           <button type="submit">Save preferences</button>

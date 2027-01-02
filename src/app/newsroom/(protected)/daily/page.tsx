@@ -70,9 +70,8 @@ export default async function DailyPage() {
   return (
     <main className="newsroom-shell desk-page daily-page">
       <DeskHeader
-        label="DAILY STORIES"
         title="Today"
-        description="Trending stories are found, written and checked for you. Read them, then publish and send the email."
+        description="Stories are found, written and checked for you. Read each one, then publish."
       />
       <DailyDesk
         settings={{

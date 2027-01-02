@@ -65,7 +65,6 @@ export function ResearchRecoveryPanel({
   return (
     <section className="production-execution-history" aria-labelledby="research-recovery-title">
       <div>
-        <p className="eyebrow">EXCEPTIONAL RECOVERY · SUPER ADMIN</p>
         <h2 id="research-recovery-title">Research attempt recovery</h2>
         <p>
           Recovery is limited to one additional research attempt. Global automation remains paused.

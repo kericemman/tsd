@@ -37,6 +37,30 @@ export const formatStoryDate = (value: string) => mediumDate.format(new Date(val
 export const formatLongDate = (value: string) => longDate.format(new Date(value));
 export const formatEditionDate = (value: Date) => fullDate.format(value);
 
+const clockTime = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Africa/Nairobi",
+});
+const dayNumber = (value: Date) => Math.floor((value.getTime() + 3 * 3_600_000) / 86_400_000);
+
+/** How long ago a story came out. Days are counted in Nairobi; older stories show their date. */
+export function formatStoryAge(value: string, now = new Date()): string {
+  const published = new Date(value);
+  const minutes = Math.floor((now.getTime() - published.getTime()) / 60_000);
+  const days = dayNumber(now) - dayNumber(published);
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  if (days === 0) return `${Math.floor(minutes / 60)} ${minutes < 120 ? "hr" : "hrs"} ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+  return formatStoryDate(value);
+}
+
+/** The publishing moment on the story page itself, where the exact time matters. */
+export const formatStoryMoment = (value: string) =>
+  `${formatLongDate(value)}, ${clockTime.format(new Date(value))}`;
+
 /** Publishing touches the record too, so only a later day counts as an update for readers. */
 export function wasUpdatedLater(publishedAt: string, updatedAt?: string): updatedAt is string {
   return Boolean(

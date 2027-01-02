@@ -32,18 +32,15 @@ export function NewsroomHeroMedia({
     }
   })();
   return (
-    <section className="newsroom-media-fields" aria-label="Hero image provenance">
+    <section className="newsroom-media-fields" aria-label="Cover picture">
       <div className="newsroom-field-row">
         <div>
-          <h3>Hero image</h3>
-          <p className="newsroom-note">
-            Use an official, licensed or TSD-owned image. Record its source and rights before
-            publication.
-          </p>
+          <h2>Cover picture</h2>
+          <p className="newsroom-note">Use a picture you own or have permission to use.</p>
         </div>
         {canWrite && hero && (
           <button type="button" onClick={() => onChange(undefined)}>
-            Remove image
+            Remove picture
           </button>
         )}
       </div>
@@ -53,16 +50,16 @@ export function NewsroomHeroMedia({
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={hero.mediaAssetId ? `/api/newsroom/media/${hero.mediaAssetId}/preview` : hero.src}
-            alt={hero.alt || "Hero image preview"}
+            alt={hero.alt || "Cover picture"}
           />
         ) : (
-          <p>No cover image selected yet</p>
+          <p>No cover picture yet</p>
         )}
       </div>
       {!hero && canWrite && (
         <div className="newsroom-field-row">
           <label>
-            Image URL
+            Link to a picture
             <input
               type="url"
               value={newImageUrl}
@@ -87,14 +84,14 @@ export function NewsroomHeroMedia({
               setNewImageUrl("");
             }}
           >
-            Add image for review
+            Add picture from the web
           </button>
         </div>
       )}
       {canWrite && (
         <div className="newsroom-media-picker-actions">
           <button type="button" onClick={() => setLibraryOpen((open) => !open)}>
-            {libraryOpen ? "Close media library" : "Choose from media library"}
+            {libraryOpen ? "Close" : "Choose from Pictures"}
           </button>
         </div>
       )}
@@ -127,126 +124,132 @@ export function NewsroomHeroMedia({
         />
       )}
       {hero && (
-        <div className="newsroom-media-grid">
-          <label>
-            Image URL
-            <input
-              type="url"
-              disabled={!canWrite}
-              value={hero.src}
-              onChange={(event) => update("src", event.target.value)}
-            />
-          </label>
-          <label>
-            Original source URL
-            <input
-              type="url"
-              disabled={!canWrite}
-              value={hero.originUrl ?? ""}
-              onChange={(event) => update("originUrl", event.target.value)}
-            />
-          </label>
-          <label>
-            Alt text
-            <input
-              disabled={!canWrite}
-              value={hero.alt}
-              onChange={(event) => update("alt", event.target.value)}
-            />
-          </label>
-          <label>
-            Caption
-            <input
-              disabled={!canWrite}
-              value={hero.caption}
-              onChange={(event) => update("caption", event.target.value)}
-            />
-          </label>
-          <label>
-            Creator
-            <input
-              disabled={!canWrite}
-              value={hero.creator ?? ""}
-              onChange={(event) => update("creator", event.target.value)}
-            />
-          </label>
-          <label>
-            Credit line
-            <input
-              disabled={!canWrite}
-              value={hero.credit}
-              onChange={(event) => update("credit", event.target.value)}
-            />
-          </label>
-          <label>
-            Licence or permission
-            <input
-              disabled={!canWrite}
-              value={hero.licence ?? ""}
-              onChange={(event) => update("licence", event.target.value)}
-            />
-          </label>
-          <label>
-            Rights status
-            <select
-              disabled={!canWrite || !canApprove}
-              value={hero.rightsStatus}
-              onChange={(event) =>
-                update("rightsStatus", event.target.value as Hero["rightsStatus"])
-              }
-            >
-              <option value="pending">Pending review</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-              <option value="expired">Expired</option>
-            </select>
-          </label>
-          <label>
-            Width (px)
-            <input
-              type="number"
-              min="1"
-              disabled={!canWrite}
-              value={hero.width}
-              onChange={(event) => update("width", Number(event.target.value))}
-            />
-          </label>
-          <label>
-            Height (px)
-            <input
-              type="number"
-              min="1"
-              disabled={!canWrite}
-              value={hero.height}
-              onChange={(event) => update("height", Number(event.target.value))}
-            />
-          </label>
-          <label className="newsroom-media-wide">
-            Verification note
-            <textarea
-              rows={2}
-              disabled={!canWrite}
-              value={hero.verificationNote ?? ""}
-              onChange={(event) => update("verificationNote", event.target.value)}
-              placeholder="How was this image's origin and context verified?"
-            />
-          </label>
-          <label className="newsroom-media-check">
-            <input
-              type="checkbox"
-              disabled={!canWrite}
-              checked={hero.generated ?? false}
-              onChange={(event) => update("generated", event.target.checked)}
-            />{" "}
-            Conceptual or generated art
-          </label>
-          {hero.generated && (
-            <p className="newsroom-note newsroom-media-wide">
-              Label the public caption as an illustration or conceptual image. Do not present it as
-              event photography.
-            </p>
-          )}
-        </div>
+        <details open={hero.rightsStatus !== "approved" || undefined}>
+          <summary>
+            Credit and rights:{" "}
+            {hero.rightsStatus === "approved" ? "approved" : `${hero.rightsStatus}, needs a check`}
+          </summary>
+          <div className="newsroom-media-grid">
+            <label>
+              Link to a picture
+              <input
+                type="url"
+                disabled={!canWrite}
+                value={hero.src}
+                onChange={(event) => update("src", event.target.value)}
+              />
+            </label>
+            <label>
+              Original source URL
+              <input
+                type="url"
+                disabled={!canWrite}
+                value={hero.originUrl ?? ""}
+                onChange={(event) => update("originUrl", event.target.value)}
+              />
+            </label>
+            <label>
+              Alt text
+              <input
+                disabled={!canWrite}
+                value={hero.alt}
+                onChange={(event) => update("alt", event.target.value)}
+              />
+            </label>
+            <label>
+              Caption
+              <input
+                disabled={!canWrite}
+                value={hero.caption}
+                onChange={(event) => update("caption", event.target.value)}
+              />
+            </label>
+            <label>
+              Creator
+              <input
+                disabled={!canWrite}
+                value={hero.creator ?? ""}
+                onChange={(event) => update("creator", event.target.value)}
+              />
+            </label>
+            <label>
+              Credit line
+              <input
+                disabled={!canWrite}
+                value={hero.credit}
+                onChange={(event) => update("credit", event.target.value)}
+              />
+            </label>
+            <label>
+              Licence or permission
+              <input
+                disabled={!canWrite}
+                value={hero.licence ?? ""}
+                onChange={(event) => update("licence", event.target.value)}
+              />
+            </label>
+            <label>
+              Rights status
+              <select
+                disabled={!canWrite || !canApprove}
+                value={hero.rightsStatus}
+                onChange={(event) =>
+                  update("rightsStatus", event.target.value as Hero["rightsStatus"])
+                }
+              >
+                <option value="pending">Pending review</option>
+                <option value="approved">Approved</option>
+                <option value="rejected">Rejected</option>
+                <option value="expired">Expired</option>
+              </select>
+            </label>
+            <label>
+              Width (px)
+              <input
+                type="number"
+                min="1"
+                disabled={!canWrite}
+                value={hero.width}
+                onChange={(event) => update("width", Number(event.target.value))}
+              />
+            </label>
+            <label>
+              Height (px)
+              <input
+                type="number"
+                min="1"
+                disabled={!canWrite}
+                value={hero.height}
+                onChange={(event) => update("height", Number(event.target.value))}
+              />
+            </label>
+            <label className="newsroom-media-wide">
+              Verification note
+              <textarea
+                rows={2}
+                disabled={!canWrite}
+                value={hero.verificationNote ?? ""}
+                onChange={(event) => update("verificationNote", event.target.value)}
+                placeholder="How was this image's origin and context verified?"
+              />
+            </label>
+            <label className="newsroom-media-check">
+              <input
+                type="checkbox"
+                disabled={!canWrite}
+                checked={hero.generated ?? false}
+                onChange={(event) => update("generated", event.target.checked)}
+              />{" "}
+              Conceptual or generated art
+            </label>
+            {hero.generated && (
+              <p className="newsroom-note newsroom-media-wide">
+                Label the public caption as an illustration or conceptual image. Do not present it
+                as event photography.
+              </p>
+            )}
+          </div>
+        </details>
       )}
     </section>
   );

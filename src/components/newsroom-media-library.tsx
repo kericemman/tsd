@@ -119,7 +119,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
       } else {
         setFile(null);
         setMetadata(emptyMetadata);
-        setMessage("Upload complete. The asset is private and awaits rights review.");
+        setMessage("Upload complete. It stays private until you confirm we may use it.");
         void load();
       }
       uploadRequest.current = null;
@@ -140,7 +140,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
 
   async function review(asset: ListedAsset, approved: boolean) {
     if (!reviewNote.trim()) {
-      setMessage("Add a short rights and context review note first.");
+      setMessage("First write what you checked.");
       return;
     }
     setBusy(true);
@@ -155,8 +155,8 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
       setReviewNote("");
       setMessage(
         approved
-          ? "Rights approved. The asset remains private until publication."
-          : "Asset rejected and retained privately.",
+          ? "Saved. Readers see it only when its story is published."
+          : "Rejected. It stays private.",
       );
       await load();
     } catch (error) {
@@ -196,7 +196,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.code ?? "MEDIA_ARCHIVE_FAILED");
-      setMessage("Asset archived; its stored objects were retained.");
+      setMessage("Archived. The file is kept.");
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not archive this asset.");
@@ -217,41 +217,34 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
   );
 
   return (
-    <section
-      className={`newsroom-media-library${compact ? " is-compact" : ""}`}
-      aria-label="Media library"
-    >
+    <section className={`newsroom-media-library`} aria-label="Media library">
       <div className="newsroom-media-library-heading">
-        <div>
-          <p className="eyebrow">EDITORIAL ASSETS</p>
-          <h2>{onSelect ? "Choose or upload media" : "Media library"}</h2>
-          <p>Uploads stay private until an editor reviews the rights and story context.</p>
-        </div>
-        <span>{assets.length} assets</span>
+        {onSelect && <h2>Choose a picture</h2>}
+        <p>New pictures stay private until you confirm we may use them.</p>
       </div>
 
       <details className="newsroom-media-upload">
-        <summary>Upload an image</summary>
+        <summary>Upload a picture</summary>
         <div className="newsroom-media-upload-fields">
-          <label className="newsroom-media-file">
-            Image file
+          <label className="newsroom-media-wide">
+            Picture file
             <input
               type="file"
               accept="image/jpeg,image/png,image/webp"
               disabled={busy}
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
             />
-            <small>JPEG, PNG or WebP · maximum size set by the server.</small>
+            <small>JPEG, PNG or WebP.</small>
           </label>
-          {input("alt", "Alt text")}
+          {input("alt", "What the picture shows (for blind readers)")}
           {input("caption", "Caption")}
-          {input("sourceUrl", "Source URL", "url")}
-          {input("creator", "Creator")}
-          {input("copyrightOwner", "Copyright owner")}
-          {input("credit", "Credit line")}
+          {input("sourceUrl", "Where it comes from (link)", "url")}
+          {input("creator", "Who made it")}
+          {input("copyrightOwner", "Who owns it")}
+          {input("credit", "Credit shown to readers")}
           {input("licence", "Licence or permission")}
           <label className="newsroom-media-wide">
-            Usage restrictions
+            Limits on use
             <textarea
               rows={2}
               value={metadata.usageRestrictions}
@@ -262,7 +255,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
           </label>
           <div className="newsroom-media-upload-actions newsroom-media-wide">
             <button type="button" disabled={!file || busy} onClick={() => void upload()}>
-              {busy ? `Uploading ${progress}%` : "Upload privately"}
+              {busy ? `Uploading ${progress}%` : "Upload"}
             </button>
             {busy && (
               <button type="button" onClick={() => uploadRequest.current?.abort()}>
@@ -280,24 +273,24 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Filename, story, credit…"
+            placeholder="File name, story or credit"
           />
         </label>
         <label>
-          Editorial review
+          Permission
           <select value={status} onChange={(event) => setStatus(event.target.value)}>
-            <option value="">All statuses</option>
-            <option value="pending">Pending</option>
+            <option value="">All</option>
+            <option value="pending">Not checked</option>
             <option value="approved">Approved</option>
             <option value="rejected">Rejected</option>
           </select>
         </label>
         <label>
-          Visibility
+          Shown to readers
           <select value={visibility} onChange={(event) => setVisibility(event.target.value)}>
-            <option value="">All visibility</option>
-            <option value="private">Private</option>
-            <option value="public">Public</option>
+            <option value="">All</option>
+            <option value="private">No</option>
+            <option value="public">Yes</option>
           </select>
         </label>
       </div>
@@ -314,20 +307,20 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
               <div className="newsroom-media-asset-heading">
                 <strong title={asset.originalFilename}>{asset.originalFilename}</strong>
                 <span data-status={asset.approvalStatus}>
-                  {asset.approvalStatus.replaceAll("_", " ")}
+                  {asset.approvalStatus === "pending"
+                    ? "Not checked"
+                    : asset.approvalStatus.replaceAll("_", " ")}
                 </span>
               </div>
               <p>
-                {asset.width} × {asset.height} · {formatBytes(asset.sizeBytes)} · {asset.visibility}
+                {asset.width} × {asset.height} · {formatBytes(asset.sizeBytes)}
               </p>
               <p>
-                {asset.credit || "Credit not recorded"}
+                {asset.credit || "No credit saved"}
                 {asset.licence ? ` · ${asset.licence}` : ""}
               </p>
               {asset.aiGenerated && (
-                <p className="newsroom-media-ai-label">
-                  AI-generated illustration · editorial review required
-                </p>
+                <p className="newsroom-media-ai-label">Made with AI. Check it before use.</p>
               )}
               {asset.reviewNote && <p>{asset.reviewNote}</p>}
               <div className="newsroom-media-asset-actions">
@@ -362,14 +355,14 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
               {editingId === asset.id && (
                 <div className="newsroom-media-edit-form">
                   {Object.entries({
-                    alt: "Alt text",
+                    alt: "What the picture shows (for blind readers)",
                     caption: "Caption",
-                    sourceUrl: "Source URL",
-                    creator: "Creator",
-                    copyrightOwner: "Copyright owner",
-                    credit: "Credit line",
+                    sourceUrl: "Where it comes from (link)",
+                    creator: "Who made it",
+                    copyrightOwner: "Who owns it",
+                    credit: "Credit shown to readers",
                     licence: "Licence or permission",
-                    usageRestrictions: "Usage restrictions",
+                    usageRestrictions: "Limits on use",
                   }).map(([key, label]) => (
                     <label key={key}>
                       {label}
@@ -389,15 +382,15 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
               {canReview && asset.approvalStatus === "pending" && (
                 <div className="newsroom-media-review">
                   <label>
-                    Rights and context review note
+                    What did you check?
                     <input
                       value={reviewNote}
                       onChange={(event) => setReviewNote(event.target.value)}
-                      placeholder="Record what you verified"
+                      placeholder="For example: free to use, photo by the company"
                     />
                   </label>
                   <button type="button" disabled={busy} onClick={() => void review(asset, true)}>
-                    Approve rights
+                    We may use it
                   </button>
                   <button type="button" disabled={busy} onClick={() => void review(asset, false)}>
                     Reject
@@ -407,7 +400,7 @@ export function NewsroomMediaLibrary({ canReview, onSelect, storyId, compact = f
             </div>
           </article>
         ))}
-        {!assets.length && <p className="newsroom-empty">No media matches these filters yet.</p>}
+        {!assets.length && <p className="desk-empty">No pictures found.</p>}
       </div>
       <p className="newsroom-media-message" aria-live="polite">
         {message}

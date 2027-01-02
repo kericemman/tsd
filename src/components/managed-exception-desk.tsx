@@ -56,8 +56,7 @@ export function ManagedExceptionDesk({
     }
   }
 
-  if (!rows.length)
-    return <p className="production-operations-clear">No production exceptions need attention.</p>;
+  if (!rows.length) return <p className="production-operations-clear">Nothing needs attention.</p>;
 
   return (
     <div className="managed-exception-list">
@@ -80,7 +79,7 @@ export function ManagedExceptionDesk({
           <article className="managed-exception" key={row.exception.key}>
             <header className="managed-exception-heading">
               <div>
-                <span className="studio-status" data-state={row.exception.status}>
+                <span className="nr-status" data-state={row.exception.status}>
                   {row.exception.status.replaceAll("_", " ")}
                 </span>
                 <h3>{row.job.sourceSnapshots[0]?.title ?? "Selected story"}</h3>
@@ -88,7 +87,7 @@ export function ManagedExceptionDesk({
                   {row.exception.stage.replaceAll("_", " ")} · {outcomeLabel} · {row.exception.code}
                 </p>
               </div>
-              <Link href={`/newsroom/production/${row.job.id}`}>Open timeline →</Link>
+              <Link href={`/newsroom/production/${row.job.id}`}>Open timeline</Link>
             </header>
             <p className="managed-exception-detail">
               {row.execution?.providerRequestId && row.execution.detail

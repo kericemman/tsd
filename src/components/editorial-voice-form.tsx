@@ -34,10 +34,10 @@ export function EditorialVoiceForm({ initial }: { initial: Profile }) {
     }
   }
   return (
-    <form className="automation-card editorial-voice-form" onSubmit={save}>
-      <h2>House style guidance</h2>
+    <form className="automation-card" onSubmit={save}>
+      <h2>How stories should sound</h2>
       <label className="automation-field">
-        <span>Additional writing guidance</span>
+        <span>Your writing rules</span>
         <textarea
           rows={6}
           maxLength={4000}
@@ -47,7 +47,7 @@ export function EditorialVoiceForm({ initial }: { initial: Profile }) {
         />
       </label>
       <label className="automation-field">
-        <span>Approved style examples</span>
+        <span>Examples you like</span>
         <textarea
           rows={6}
           maxLength={4000}
@@ -55,10 +55,13 @@ export function EditorialVoiceForm({ initial }: { initial: Profile }) {
           onChange={(e) => setExamples(e.target.value)}
           placeholder="Add short examples you have permission to use."
         />
-        <small>Examples guide tone only. Source evidence and human review remain required.</small>
+        <small>
+          Examples only set the tone. Facts still come from sources, and you still approve every
+          story.
+        </small>
       </label>
-      <button className="studio-new-story" disabled={busy} type="submit">
-        {busy ? "Saving…" : "Save guidance"}
+      <button className="nr-button nr-button-primary" disabled={busy} type="submit">
+        {busy ? "Saving…" : "Save"}
       </button>
       <p role="status">{message}</p>
     </form>

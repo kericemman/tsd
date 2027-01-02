@@ -17,7 +17,6 @@ export default async function OpportunitiesPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="DISCOVERY"
         title="Opportunities"
         description="Review grants, programmes, jobs and events against their official pages before using them in coverage."
       />
@@ -33,7 +32,7 @@ export default async function OpportunitiesPage() {
             <article className="desk-item" key={item.id}>
               <div className="desk-item-head">
                 <h2>{item.title}</h2>
-                <span className="desk-status" data-state={item.status}>
+                <span className="nr-status" data-status={item.status}>
                   {item.status}
                 </span>
               </div>
@@ -50,7 +49,7 @@ export default async function OpportunitiesPage() {
               </div>
               <div className="desk-item-actions">
                 <a href={item.officialUrl} target="_blank" rel="noopener noreferrer">
-                  Official page ↗
+                  Official page
                 </a>
               </div>
               <details className="desk-disclosure">

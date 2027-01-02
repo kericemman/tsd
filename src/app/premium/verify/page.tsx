@@ -15,7 +15,6 @@ export default async function PremiumVerify({ searchParams }: Props) {
   return (
     <div className="site-shell premium-page">
       <div className="premium-card">
-        <p className="eyebrow">Tech Stories Daily Premium</p>
         <h1>{registration ? "Verify your email" : "Confirm sign-in"}</h1>
         <p>
           {registration

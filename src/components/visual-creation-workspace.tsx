@@ -73,7 +73,6 @@ export function VisualCreationWorkspace({
   }
   return (
     <section className="newsroom-panel visual-creation-workspace" aria-label="Visual creation">
-      <p className="eyebrow">VISUAL CREATION</p>
       <h2>Make the image serve the story</h2>
       <p>
         Conceptual art is optional. Use it only where an official or licensed cover cannot explain

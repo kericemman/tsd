@@ -62,7 +62,7 @@ export function checkStoryQuality(story: StoryRecord): QualityIssue[] {
     )
       issues.push({
         code: "uncited_paragraph",
-        message: `Body block ${index + 1} needs a source link.`,
+        message: `Part ${index + 1} of the text needs a source.`,
         blocking: true,
       });
   }

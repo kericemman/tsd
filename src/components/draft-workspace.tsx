@@ -86,7 +86,6 @@ export function DraftWorkspace({
   }
   return (
     <section className="newsroom-panel draft-workspace" aria-label="Original editorial draft">
-      <p className="eyebrow">ORIGINAL EDITORIAL DRAFT</p>
       <h2>Source-backed first draft</h2>
       <p>
         The agent writes from the research facts, maps each paragraph to reviewed source extracts,
@@ -110,7 +109,7 @@ export function DraftWorkspace({
             <ol>
               {pack.factMappings.map((mapping) => (
                 <li key={mapping.blockIndex}>
-                  <strong>Body block {mapping.blockIndex + 1}</strong>
+                  <strong>Part {mapping.blockIndex + 1}</strong>
                   <p>{mapping.text}</p>
                   <p>
                     Research facts:{" "}
@@ -129,7 +128,7 @@ export function DraftWorkspace({
               Suggested cover: {pack.suggestedCover.kind}. {pack.suggestedCover.note}
             </p>
           )}
-          <Link href={`/newsroom/story/${pack.storyId}`}>Open draft in TipTap →</Link>
+          <Link href={`/newsroom/story/${pack.storyId}`}>Open draft in TipTap</Link>
           {canGenerate &&
             latestStoryRevision &&
             job.storyBinding &&

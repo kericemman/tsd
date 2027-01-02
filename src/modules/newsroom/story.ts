@@ -120,7 +120,7 @@ const claimSchema = z.object({
     .optional(),
 });
 
-export const storyRecordSchema = z.object({
+const storyFieldsSchema = z.object({
   id: z.uuid(),
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   headline: text.min(1).max(180),
@@ -175,9 +175,21 @@ export const storyRecordSchema = z.object({
     .object({ publishedAt: z.iso.datetime({ offset: true }), note: text.min(1) })
     .optional(),
 });
+
+/**
+ * Empty fields are dropped before reading and saving. MongoDB stores an undefined value as null,
+ * which would make the whole story unreadable, for example after the owner rejects it.
+ */
+export const storyRecordSchema = z.preprocess(
+  (record) =>
+    record && typeof record === "object" && !Array.isArray(record)
+      ? Object.fromEntries(Object.entries(record).filter(([, value]) => value != null))
+      : record,
+  storyFieldsSchema,
+);
 export type StoryRecord = z.infer<typeof storyRecordSchema>;
 
-export const storyInputSchema = storyRecordSchema.pick({
+export const storyInputSchema = storyFieldsSchema.pick({
   slug: true,
   headline: true,
   standfirst: true,

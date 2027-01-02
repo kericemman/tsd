@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { EditorialStatus } from "@/modules/editorial/contracts";
+import { statusLabels } from "@/modules/newsroom/views";
 import { revisionCategories, type RevisionCategory } from "@/modules/production/revision-routing";
 
 export function OwnerReviewActions({
@@ -97,7 +98,7 @@ export function OwnerReviewActions({
       setMessage(
         to === "editorial_review"
           ? "Revision requested. The production workspace now shows the next work required."
-          : `Story moved to ${result.story.status.replaceAll("_", " ")}.`,
+          : `Done. This story is now: ${statusLabels[result.story.status as EditorialStatus]}.`,
       );
     } catch {
       setMessage("Could not complete the decision. Try again after checking the connection.");
@@ -138,13 +139,13 @@ export function OwnerReviewActions({
 
   return (
     <section className="owner-decision" aria-label="Owner decisions">
-      <p className="eyebrow">Owner decision</p>
-      <h2>{status.replaceAll("_", " ")}</h2>
-      <p>Decisions are recorded against your staff account and the exact story revision.</p>
+      <h2>Your decision</h2>
+      <p>This story is now: {statusLabels[status]}.</p>
       <div className="owner-decision-buttons">
         {["ready_for_review", "owner_review", "approved"].includes(status) && (
           <button
             type="button"
+            className="nr-button-primary"
             disabled={busy || !publicationLive}
             onClick={() => void approveAndPublish()}
           >
@@ -162,7 +163,7 @@ export function OwnerReviewActions({
                 setCategories([]);
               }}
             >
-              Return for revision
+              Ask for changes
             </button>
             <button
               type="button"
@@ -172,14 +173,14 @@ export function OwnerReviewActions({
                 setReason("");
               }}
             >
-              Reject story
+              Reject
             </button>
           </>
         )}
         {status === "owner_review" && (
           <>
             <button type="button" disabled={busy} onClick={() => void act("researching")}>
-              Request research
+              Ask for more research
             </button>
             <button type="button" disabled={busy} onClick={() => void act("hold")}>
               Put on hold
@@ -206,25 +207,25 @@ export function OwnerReviewActions({
             disabled={busy || !publicationLive}
             onClick={() => void act("published")}
           >
-            Publish scheduled story
+            Publish now
           </button>
         )}
       </div>
       {!publicationLive && ["approved", "scheduled"].includes(status) && (
-        <p>Public publication is disabled for this environment.</p>
+        <p>Publishing is switched off on this site.</p>
       )}
       {!publicationLive && ["ready_for_review", "owner_review"].includes(status) && (
-        <p>Publication is disabled in this environment.</p>
+        <p>Publishing is switched off on this site.</p>
       )}
       {decision && ["ready_for_review", "owner_review"].includes(status) && (
         <div className="owner-schedule">
           <label>
-            {decision === "revision" ? "Revision instructions" : "Reason for rejection"}
+            {decision === "revision" ? "What should change?" : "Why are you rejecting it?"}
             <textarea value={reason} rows={3} onChange={(event) => setReason(event.target.value)} />
           </label>
           {decision === "revision" && (
             <fieldset>
-              <legend>Feedback categories (optional)</legend>
+              <legend>What is it about? (optional)</legend>
               {revisionCategories.map((category) => (
                 <label key={category}>
                   <input
@@ -248,7 +249,7 @@ export function OwnerReviewActions({
             disabled={busy || !reason.trim()}
             onClick={() => void act(decision === "revision" ? "editorial_review" : "rejected")}
           >
-            Confirm {decision === "revision" ? "return" : "rejection"}
+            {decision === "revision" ? "Send back" : "Reject story"}
           </button>
           <button type="button" onClick={() => setDecision(null)}>
             Cancel
@@ -257,14 +258,14 @@ export function OwnerReviewActions({
       )}
       {["owner_review", "approved"].includes(status) && !decision && (
         <label>
-          Decision note or research request
+          Note (optional for publishing)
           <textarea value={reason} rows={3} onChange={(event) => setReason(event.target.value)} />
         </label>
       )}
       {status === "approved" && (
         <div className="owner-schedule">
           <label>
-            Schedule for a future time
+            Publish later
             <input
               type="datetime-local"
               value={scheduledAt}

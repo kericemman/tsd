@@ -15,7 +15,6 @@ export default async function PremiumSignIn({ searchParams }: Props) {
   return (
     <div className="site-shell premium-page">
       <div className="premium-card">
-        <p className="eyebrow">Tech Stories Daily Premium</p>
         <h1>Your account, one secure link away.</h1>
         <p>
           Enter your email address. We’ll send a one-time link to access your preferences and

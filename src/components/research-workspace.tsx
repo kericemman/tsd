@@ -53,7 +53,7 @@ export function ResearchWorkspace({
           return (
             document && (
               <a key={id} href={document.url} target="_blank" rel="noopener noreferrer">
-                {document.publisher} ↗
+                {document.publisher}
               </a>
             )
           );
@@ -66,7 +66,6 @@ export function ResearchWorkspace({
       className="newsroom-panel research-workspace"
       aria-labelledby="research-workspace-title"
     >
-      <p className="eyebrow">RESEARCH AGENT</p>
       <h2 id="research-workspace-title">Source-bound research brief</h2>
       <p className="newsroom-note">
         The agent works from the completed evidence pack. Its output is advisory until an editor

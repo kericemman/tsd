@@ -4,17 +4,18 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { NewsroomMediaLibrary } from "./newsroom-media-library";
 import { TsdMediaImage } from "./tsd-media-image";
 import { TsdYoutube } from "./tsd-youtube";
-import { youtubeVideoId } from "@/modules/publication/youtube";
 import { categories } from "@/modules/publication/categories";
 import type { StaffRole } from "@/modules/newsroom/policy";
 import { checkStoryQuality } from "@/modules/newsroom/quality";
 import { blockPreview } from "@/modules/newsroom/editor-preview";
+import { moveCitations } from "@/modules/newsroom/editor-citations";
 import { slugFromHeadline } from "@/modules/newsroom/slug";
+import { statusLabels } from "@/modules/newsroom/views";
+import { whyItMattersHeading } from "@/modules/publication/story-headings";
+import { EditorToolbar } from "./editor-toolbar";
 import { NewsroomHeroMedia } from "./newsroom-hero-media";
-import { publicMediaPath } from "@/modules/media/contracts";
 import type { EditorDocument, StoryInput, StoryRecord } from "@/modules/newsroom/story";
 import { brand } from "@/modules/domain/brand";
 
@@ -59,7 +60,6 @@ function initialInput(story?: StoryRecord): StoryInput {
 export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
   const [form, setForm] = useState<StoryInput>(() => initialInput(story));
   const [slugCustomized, setSlugCustomized] = useState(Boolean(story));
-  const [linkUrl, setLinkUrl] = useState("");
   const [revision, setRevision] = useState(story?.revision ?? 0);
   const [status, setStatus] = useState(story?.status ?? "draft");
   const [message, setMessage] = useState("");
@@ -73,11 +73,6 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
   const [reason, setReason] = useState("");
   const [scheduleLocal, setScheduleLocal] = useState("");
   const [reviewLink, setReviewLink] = useState("");
-  const [bodyMediaOpen, setBodyMediaOpen] = useState(false);
-  const [videoUrl, setVideoUrl] = useState("");
-  const [videoTitle, setVideoTitle] = useState("");
-  const [videoCredit, setVideoCredit] = useState("");
-  const [, refreshToolbar] = useState(0);
   const inFlight = useRef(false);
   const revisionRef = useRef(revision);
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialInput(story)));
@@ -108,9 +103,13 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
     content: form.document,
     immediatelyRender: false,
     editable: canWrite,
-    onUpdate: ({ editor }) =>
-      setForm((previous) => ({ ...previous, document: editor.getJSON() as EditorDocument })),
-    onSelectionUpdate: () => refreshToolbar((value) => value + 1),
+    onUpdate: ({ editor, transaction, appendedTransactions }) =>
+      setForm((previous) => ({
+        ...previous,
+        document: editor.getJSON() as EditorDocument,
+        // Sources are tied to a paragraph by its position, so they follow it when text moves.
+        citations: moveCitations(previous.citations, [transaction, ...appendedTransactions]),
+      })),
   });
 
   useEffect(() => {
@@ -126,23 +125,6 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
       slug: slugCustomized ? previous.slug : slugFromHeadline(headline),
     }));
   }
-  function applyLink() {
-    if (!editor) return;
-    try {
-      const url = new URL(linkUrl.trim());
-      if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid protocol");
-      if (editor.state.selection.empty) {
-        setMessage("Select words in the story body before adding a link.");
-        return;
-      }
-      editor.chain().focus().setLink({ href: url.toString() }).run();
-      setLinkUrl("");
-      setMessage("Link added to the selected text.");
-    } catch {
-      setMessage("Enter a valid https:// or http:// link.");
-    }
-  }
-
   async function save(input = form): Promise<number | null> {
     if (inFlight.current) return null;
     const snapshot = JSON.stringify(input);
@@ -176,7 +158,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
       revisionRef.current = result.story.revision;
       setRevision(result.story.revision);
       setSavedSnapshot(snapshot);
-      setMessage(`Saved revision ${result.story.revision}`);
+      setMessage("All changes saved.");
       if (!story) window.location.assign(`/newsroom/story/${result.story.id}`);
       return result.story.revision;
     } catch {
@@ -229,14 +211,16 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
       const result = await response.json();
       if (!response.ok) {
         setMessage(
-          `Transition blocked: ${result.code ?? response.status}. Review sources, citations, claims and media rights.`,
+          `This step is blocked (${result.code ?? response.status}). Fix the points under “Before publishing”, then try again.`,
         );
         return;
       }
       revisionRef.current = result.story.revision;
       setRevision(result.story.revision);
       setStatus(result.story.status);
-      setMessage(`Moved to ${result.story.status.replaceAll("_", " ")}.`);
+      setMessage(
+        `Done. This story is now: ${statusLabels[result.story.status as StoryRecord["status"]]}.`,
+      );
     } catch {
       setMessage("Transition failed. Refresh the story status before retrying.");
     } finally {
@@ -341,383 +325,125 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
     .map((node, index) => ({ node, index }))
     .filter(({ node }) => node.type !== "heading" && node.type !== "image");
 
+  const live = ["published", "updated"].includes(status);
+  const waitingForOwner = ["ready_for_review", "owner_review"].includes(status);
+  const isOwner = actorRole === "super_admin";
+  const isEditor = isOwner || actorRole === "editor";
+  const hasWhy = form.document.content.some(
+    (node) =>
+      node.type === "heading" &&
+      node.content?.some((part) => part.text.trim() === whyItMattersHeading),
+  );
+  const saveState = busy
+    ? "Saving…"
+    : !story
+      ? "Not saved yet"
+      : hasUnsavedChanges
+        ? live
+          ? "Changes not published"
+          : "Not saved yet"
+        : "All changes saved";
+  /** The one button that moves this story forward, for the people who may press it. */
+  const nextStep = (() => {
+    if (status === "researching" && canWrite) return { to: "draft", label: "Return to draft" };
+    if (status === "draft" && canWrite)
+      return { to: "editorial_review", label: "Send to the editor" };
+    if (status === "editorial_review" && isEditor)
+      return { to: "ready_for_review", label: "Send to the owner" };
+    if (status === "ready_for_review" && isOwner)
+      return { to: "owner_review", label: "Start owner review" };
+    if (status === "owner_review" && isOwner) return { to: "approved", label: "Approve" };
+    if (status === "approved" && isOwner) return { to: "published", label: "Publish now" };
+    if (status === "scheduled" && isOwner)
+      return { to: "published", label: "Publish scheduled story" };
+    return null;
+  })();
+
   return (
-    <main className="newsroom-shell newsroom-editor-page">
-      <header className="newsroom-top newsroom-editor-top">
-        <div>
-          <p className="eyebrow">
-            <Link href="/newsroom">Newsroom</Link> / {story ? "Story" : "New story"}
-          </p>
-          <h1>{story ? "Edit story" : "Create a story"}</h1>
-          <p>
-            {story
-              ? "Make this story accurate, clear, and ready for review."
-              : "Start with a strong headline, then build the article below."}
-          </p>
-        </div>
-        <div className="newsroom-editor-header-actions">
-          <span
-            className="newsroom-save-state"
-            data-state={busy ? "saving" : hasUnsavedChanges || !story ? "unsaved" : "saved"}
+    <main className="newsroom-shell editor-page">
+      <header className="editor-bar">
+        <Link href="/newsroom">Back to stories</Link>
+        <span
+          className="newsroom-save-state"
+          data-state={busy ? "saving" : hasUnsavedChanges || !story ? "unsaved" : "saved"}
+        >
+          {saveState}
+        </span>
+        {canWrite && !live && (
+          <button
+            type="button"
+            className={story ? "nr-button" : "nr-button nr-button-primary"}
+            disabled={busy}
+            onClick={() => void save()}
           >
-            {busy
-              ? "Saving…"
-              : !story
-                ? "New draft"
-                : hasUnsavedChanges
-                  ? "Unsaved changes"
-                  : "All changes saved"}
-          </span>
-          {canWrite && !["published", "updated"].includes(status) && (
-            <button type="button" disabled={busy} onClick={() => void save()}>
-              {story ? "Save story" : "Create draft"}
-            </button>
-          )}
-          <Link href="/newsroom">Back to newsroom</Link>
-        </div>
+            {story ? "Save" : "Save draft"}
+          </button>
+        )}
       </header>
-      <div className="newsroom-editor-grid">
-        <div className="newsroom-editor-main">
-          <section className="newsroom-panel newsroom-writing" aria-label="Story editor">
-            <div className="newsroom-section-heading">
-              <div>
-                <p className="eyebrow">STORY CONTENT</p>
-                <h2>Writing desk</h2>
-              </div>
-              <span className="newsroom-editor-stage">
-                {status.replaceAll("_", " ")} · Version {revision}
-              </span>
-            </div>
-            <div className="newsroom-writing-lead">
-              <label>
-                Headline
-                <input
-                  value={form.headline}
+      <p role="status" className="editor-message">
+        {message}
+      </p>
+      <h1 className="sr-only">{story ? "Edit story" : "New story"}</h1>
+      <div className="editor-grid">
+        <div className="editor-main">
+          <section className="editor-sheet" aria-label="Story">
+            <label className="editor-headline">
+              <span>Headline</span>
+              <textarea
+                value={form.headline}
+                disabled={!canWrite}
+                rows={2}
+                maxLength={180}
+                placeholder="What happened, in one line"
+                onChange={(event) => updateHeadline(event.target.value.replace(/\n/g, " "))}
+              />
+            </label>
+            <label className="editor-standfirst">
+              <span>Summary</span>
+              <textarea
+                value={form.standfirst}
+                disabled={!canWrite}
+                onChange={(event) => update("standfirst", event.target.value)}
+                rows={3}
+                maxLength={500}
+                placeholder="One or two sentences that tell the whole story"
+              />
+            </label>
+            <div className="editor-composer">
+              {editor && (
+                <EditorToolbar
+                  editor={editor}
                   disabled={!canWrite}
-                  onChange={(event) => updateHeadline(event.target.value)}
-                  maxLength={180}
-                />
-              </label>
-              <label>
-                Standfirst
-                <textarea
-                  value={form.standfirst}
-                  disabled={!canWrite}
-                  onChange={(event) => update("standfirst", event.target.value)}
-                  rows={3}
-                  maxLength={500}
-                />
-              </label>
-            </div>
-            <div className="newsroom-composer">
-              <div className="newsroom-toolbar" role="toolbar" aria-label="Story formatting">
-                {[
-                  ["Paragraph", "P", () => editor?.chain().focus().setParagraph().run()],
-                  ["Bold", "B", () => editor?.chain().focus().toggleBold().run()],
-                  ["Italic", "I", () => editor?.chain().focus().toggleItalic().run()],
-                  ["Underline", "U", () => editor?.chain().focus().toggleUnderline().run()],
-                  ["Strikethrough", "S", () => editor?.chain().focus().toggleStrike().run()],
-                  [
-                    "Heading 2",
-                    "H₂",
-                    () => editor?.chain().focus().toggleHeading({ level: 2 }).run(),
-                  ],
-                  [
-                    "Heading 3",
-                    "H₃",
-                    () => editor?.chain().focus().toggleHeading({ level: 3 }).run(),
-                  ],
-                  ["Quote", "❝", () => editor?.chain().focus().toggleBlockquote().run()],
-                  [
-                    "Bulleted list",
-                    "• List",
-                    () => editor?.chain().focus().toggleBulletList().run(),
-                  ],
-                  [
-                    "Numbered list",
-                    "1. List",
-                    () => editor?.chain().focus().toggleOrderedList().run(),
-                  ],
-                  ["Undo", "↶", () => editor?.chain().focus().undo().run()],
-                  ["Redo", "↷", () => editor?.chain().focus().redo().run()],
-                  [
-                    "Clear formatting",
-                    "Tx",
-                    () => editor?.chain().focus().unsetAllMarks().clearNodes().run(),
-                  ],
-                ].map(([label, symbol, action]) => {
-                  const pressed =
-                    label === "Paragraph"
-                      ? editor?.isActive("paragraph")
-                      : label === "Heading 2"
-                        ? editor?.isActive("heading", { level: 2 })
-                        : label === "Heading 3"
-                          ? editor?.isActive("heading", { level: 3 })
-                          : label === "Quote"
-                            ? editor?.isActive("blockquote")
-                            : label === "Bulleted list"
-                              ? editor?.isActive("bulletList")
-                              : label === "Numbered list"
-                                ? editor?.isActive("orderedList")
-                                : ["Bold", "Italic", "Underline", "Strikethrough"].includes(
-                                      label as string,
-                                    )
-                                  ? editor?.isActive(
-                                      label === "Strikethrough"
-                                        ? "strike"
-                                        : (label as string).toLowerCase(),
-                                    )
-                                  : undefined;
-                  return (
-                    <button
-                      key={label as string}
-                      type="button"
-                      disabled={!canWrite}
-                      aria-label={label as string}
-                      aria-pressed={pressed}
-                      title={label as string}
-                      onClick={action as () => void}
-                    >
-                      <span aria-hidden="true">{symbol as string}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="newsroom-link-control">
-                <details>
-                  <summary>Insert YouTube video</summary>
-                  <label>
-                    Video URL{" "}
-                    <input value={videoUrl} onChange={(e) => setVideoUrl(e.target.value)} />
-                  </label>
-                  <label>
-                    Title{" "}
-                    <input value={videoTitle} onChange={(e) => setVideoTitle(e.target.value)} />
-                  </label>
-                  <label>
-                    Source credit{" "}
-                    <input value={videoCredit} onChange={(e) => setVideoCredit(e.target.value)} />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={!canWrite || !editor}
-                    onClick={() => {
-                      const videoId = youtubeVideoId(videoUrl.trim());
-                      if (!videoId || !videoTitle.trim() || !videoCredit.trim()) {
-                        setMessage("Enter a valid YouTube URL, title and source credit.");
-                        return;
-                      }
-                      editor
-                        ?.chain()
-                        .focus()
-                        .insertContent({
-                          type: "youtube",
-                          attrs: {
-                            videoId,
-                            title: videoTitle.trim(),
-                            attribution: videoCredit.trim(),
-                          },
-                        })
-                        .run();
-                      setVideoUrl("");
-                      setVideoTitle("");
-                      setVideoCredit("");
-                      setMessage("Video inserted.");
-                    }}
-                  >
-                    Insert video
-                  </button>
-                </details>
-                <label>
-                  Link URL
-                  <input
-                    type="url"
-                    value={linkUrl}
-                    disabled={!canWrite}
-                    placeholder="https://example.com"
-                    onChange={(event) => setLinkUrl(event.target.value)}
-                  />
-                </label>
-                <button type="button" disabled={!canWrite || !editor} onClick={applyLink}>
-                  Link selected text
-                </button>
-                <button
-                  type="button"
-                  disabled={!canWrite || !editor}
-                  onClick={() => editor?.chain().focus().unsetLink().run()}
-                >
-                  Remove link
-                </button>
-                <button
-                  type="button"
-                  disabled={!canWrite || !editor}
-                  onClick={() => setBodyMediaOpen((open) => !open)}
-                >
-                  {bodyMediaOpen ? "Close media library" : "Insert image"}
-                </button>
-              </div>
-              {bodyMediaOpen && (
-                <NewsroomMediaLibrary
-                  compact
-                  canReview={["super_admin", "editor"].includes(actorRole)}
+                  canReview={isEditor}
                   storyId={story?.id}
-                  onSelect={(asset) => {
-                    editor
-                      ?.chain()
-                      .focus()
-                      .insertContent({
-                        type: "image",
-                        attrs: {
-                          mediaAssetId: asset.id,
-                          src: publicMediaPath(asset.id),
-                          alt: asset.alt,
-                          width: asset.width ?? 1200,
-                          height: asset.height ?? 675,
-                          caption: asset.caption ?? "",
-                          credit: asset.credit ?? "",
-                        },
-                      })
-                      .run();
-                    setBodyMediaOpen(false);
-                    setMessage(
-                      "Image inserted. Rights approval is still required before publication.",
-                    );
-                  }}
+                  hasWhy={hasWhy}
+                  onMessage={setMessage}
                 />
               )}
-              <div className="newsroom-editor-scroll">
-                <EditorContent
-                  editor={editor}
-                  className="newsroom-tiptap"
-                  aria-label="Story body"
-                />
-              </div>
+              <EditorContent editor={editor} className="editor-text" aria-label="Story text" />
             </div>
-            <p className="newsroom-editor-tip">
-              The writing area scrolls independently. Formatting stays visible above it.
-            </p>
           </section>
-          <section className="newsroom-panel newsroom-identity" aria-label="Story details">
-            <div className="newsroom-section-heading">
-              <div>
-                <p className="eyebrow">PUBLICATION DETAILS</p>
-                <h2>Story details</h2>
-              </div>
-              <span>How readers will find this story</span>
-            </div>
-            <div className="newsroom-fields">
-              <label>
-                Slug
-                <input
-                  value={form.slug}
-                  disabled={!canWrite}
-                  onChange={(event) => {
-                    setSlugCustomized(true);
-                    update("slug", slugFromHeadline(event.target.value));
-                  }}
-                  pattern="[a-z0-9-]+"
-                />
-              </label>
-              <div className="newsroom-slug-help">
-                <span>
-                  {form.slug
-                    ? `/article/${form.slug}`
-                    : "The URL appears as you type the headline."}
-                </span>
-                {canWrite && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSlugCustomized(false);
-                      update("slug", slugFromHeadline(form.headline));
-                    }}
-                  >
-                    Use headline
-                  </button>
-                )}
-              </div>
-              <div className="newsroom-field-row">
-                <label>
-                  Type
-                  <select
-                    value={form.type}
-                    disabled={!canWrite}
-                    onChange={(event) => update("type", event.target.value as StoryInput["type"])}
-                  >
-                    <option value="news">News</option>
-                    <option value="analysis">Analysis</option>
-                    <option value="explainer">Explainer</option>
-                    <option value="product_update">Product update</option>
-                    <option value="opportunity">Opportunity</option>
-                    <option value="research_report">Research/report</option>
-                  </select>
-                </label>
-                <label>
-                  Category
-                  <select
-                    value={form.category}
-                    disabled={!canWrite}
-                    onChange={(event) => update("category", event.target.value)}
-                  >
-                    {categories
-                      .filter((item) => item.slug !== "latest")
-                      .map((item) => (
-                        <option key={item.slug} value={item.slug}>
-                          {item.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-              <label>
-                Risk level
-                <select
-                  value={form.riskLevel ?? "standard"}
-                  disabled={!canWrite}
-                  onChange={(event) =>
-                    update("riskLevel", event.target.value as "standard" | "high")
-                  }
-                >
-                  <option value="standard">Standard verification</option>
-                  <option value="high">High risk · two independent sources</option>
-                </select>
-              </label>
-              <label>
-                Public byline
-                <input value={form.authorName} disabled readOnly />
-              </label>
-            </div>
+
+          <section className="editor-panel" aria-label="Cover picture">
             <NewsroomHeroMedia
               hero={form.hero}
               canWrite={canWrite}
-              canApprove={["super_admin", "editor"].includes(actorRole)}
+              canApprove={isEditor}
               storyId={story?.id}
               onChange={(hero) => update("hero", hero)}
             />
           </section>
-          <section
-            className="newsroom-panel newsroom-evidence"
-            aria-label="Evidence and verification"
-          >
-            <div className="newsroom-section-heading">
-              <div>
-                <p className="eyebrow">REPORTING CHECKS</p>
-                <h2>Evidence and verification</h2>
-              </div>
-              <span>Source-backed work for editorial review</span>
-            </div>
-            <h3>Sources</h3>
-            <p className="newsroom-note">
-              Use original, accessible sources. Each factual paragraph needs a linked source before
-              owner review.
-            </p>
+
+          <section className="editor-panel" aria-label="Sources">
+            <h2>Sources ({form.sources.length})</h2>
+            <p className="newsroom-note">Add the original reports this story is based on.</p>
             <ol className="newsroom-source-list">
               {form.sources.map((source) => (
                 <li key={source.id}>
                   <a href={source.url} target="_blank" rel="noopener noreferrer">
-                    {source.publisher} — {source.title}
+                    {source.publisher}: {source.title}
                   </a>{" "}
-                  <small>{source.authority}</small>
+                  <small>{source.authority.replaceAll("_", " ")}</small>
                 </li>
               ))}
             </ol>
@@ -746,7 +472,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                   />
                 </label>
                 <label>
-                  Authority
+                  How strong is it?
                   <select
                     value={sourceAuthority}
                     onChange={(event) =>
@@ -793,12 +519,15 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                 </button>
               </div>
             )}
-            <h3>Citations</h3>
+          </section>
+
+          <details className="editor-panel">
+            <summary>Which source backs each paragraph</summary>
             {citableBlocks.length ? (
               <div className="newsroom-citation-list">
                 {citableBlocks.map(({ node, index }) => (
                   <label key={index}>
-                    Body block {index + 1}: {blockPreview(node)}
+                    {blockPreview(node)}
                     <select
                       disabled={!canWrite || !form.sources.length}
                       value={
@@ -817,7 +546,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                       <option value="">No source selected</option>
                       {form.sources.map((source) => (
                         <option key={source.id} value={source.id}>
-                          {source.publisher} — {source.title}
+                          {source.publisher}: {source.title}
                         </option>
                       ))}
                     </select>
@@ -827,7 +556,10 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
             ) : (
               <p>Add a body block to cite.</p>
             )}
-            <h3>Important claims</h3>
+          </details>
+
+          <details className="editor-panel">
+            <summary>Facts to verify ({form.claims.length})</summary>
             <ul>
               {form.claims.map((claim) => (
                 <li key={claim.id}>
@@ -882,7 +614,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                                 )
                               }
                             />
-                            {source.publisher} — {source.title}
+                            {source.publisher}: {source.title}
                           </label>
                         ))
                       ) : (
@@ -926,7 +658,7 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                         <option value="">No contradiction recorded</option>
                         {form.sources.map((source) => (
                           <option key={source.id} value={source.id}>
-                            {source.publisher} — {source.title}
+                            {source.publisher}: {source.title}
                           </option>
                         ))}
                       </select>
@@ -991,166 +723,219 @@ export function NewsroomEditor({ story, actorRole, history = [] }: Props) {
                 </button>
               </div>
             )}
-            <div className="newsroom-actions">
-              {canWrite && !["published", "updated"].includes(status) && (
-                <button
-                  type="button"
-                  className="newsroom-button"
-                  disabled={busy}
-                  onClick={() => void save()}
-                >
-                  {story ? "Save now" : "Create draft"}
-                </button>
-              )}
-              {actorRole === "super_admin" && ["published", "updated"].includes(status) && (
-                <button
-                  type="button"
-                  className="newsroom-button"
-                  disabled={busy}
-                  onClick={() => void publishCorrection()}
-                >
-                  Publish correction
-                </button>
-              )}
-              <span
-                className="newsroom-save-state"
-                data-state={busy ? "saving" : hasUnsavedChanges || !story ? "unsaved" : "saved"}
-              >
-                {busy
-                  ? "Saving…"
-                  : !story
-                    ? "Draft not created"
-                    : hasUnsavedChanges
-                      ? "Unsaved changes"
-                      : "All changes saved"}
-              </span>
-              <p role="status">{message}</p>
-            </div>
-          </section>
+          </details>
         </div>
-        <aside className="newsroom-panel newsroom-side">
-          <h2>Quality gate</h2>
-          {!story ? (
+
+        <aside className="editor-side">
+          <section className="editor-panel" aria-label="Next step">
+            <h2>Next step</h2>
             <p>
-              Save a draft to run publication checks. A story needs a headline, standfirst, body,
-              sources and citations before review.
+              <span className="nr-status" data-status={status}>
+                {story ? statusLabels[status] : "New"}
+              </span>
             </p>
-          ) : qualityIssues.length ? (
-            <ul>
-              {qualityIssues.map((issue, index) => (
-                <li key={`${issue.code}-${index}`}>{issue.message}</li>
-              ))}
-            </ul>
-          ) : (
-            <p>No blocking issues in the current draft.</p>
-          )}
-          <h2>Review path</h2>
-          <p>
-            AI and collected material cannot approve or publish a story. The owner reviews the final
-            source-backed version.
-          </p>
-          {story && actorRole === "super_admin" && (
-            <p>
-              <Link href={`/newsroom/story/${story.id}/review`}>Open owner review workspace</Link>
-            </p>
-          )}
-          {story &&
-            status === "ready_for_review" &&
-            ["editor", "super_admin"].includes(actorRole) && (
-              <div className="newsroom-review-link">
-                <button type="button" disabled={busy} onClick={() => void createReviewLink()}>
-                  Create one-time owner link
+            {!story && <p>Write a headline and a summary, then save the draft.</p>}
+            {story && isOwner && !live && waitingForOwner && (
+              <Link
+                className="nr-button nr-button-primary"
+                href={`/newsroom/story/${story.id}/review`}
+              >
+                Review and publish
+              </Link>
+            )}
+            {story && nextStep && (
+              <button
+                type="button"
+                className={`nr-button${isOwner && waitingForOwner ? "" : " nr-button-primary"}`}
+                onClick={() => void transition(nextStep.to)}
+                disabled={busy}
+              >
+                {nextStep.label}
+              </button>
+            )}
+            {story && isOwner && !live && !waitingForOwner && (
+              <Link className="nr-button" href={`/newsroom/story/${story.id}/review`}>
+                Open the review page
+              </Link>
+            )}
+            {story && status === "approved" && isOwner && (
+              <details>
+                <summary>Publish later</summary>
+                <label>
+                  Day and time
+                  <input
+                    type="datetime-local"
+                    value={scheduleLocal}
+                    onChange={(event) => setScheduleLocal(event.target.value)}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="nr-button"
+                  onClick={() => void schedule()}
+                  disabled={busy || !scheduleLocal}
+                >
+                  Schedule
+                </button>
+              </details>
+            )}
+            {story && status === "ready_for_review" && isEditor && (
+              <details>
+                <summary>Send the owner a private link</summary>
+                <button
+                  type="button"
+                  className="nr-button"
+                  disabled={busy}
+                  onClick={() => void createReviewLink()}
+                >
+                  Make a one-time link
                 </button>
                 {reviewLink && (
                   <label>
-                    Copy this private link
+                    Copy this link. It works once, for 30 minutes.
                     <input value={reviewLink} readOnly onFocus={(event) => event.target.select()} />
                   </label>
                 )}
-              </div>
+              </details>
             )}
-          {story && (
-            <>
-              <div className="newsroom-actions">
-                {status === "researching" && canWrite && (
-                  <button onClick={() => void transition("draft")} disabled={busy}>
-                    Return to draft
-                  </button>
-                )}
-                {status === "draft" && canWrite && (
-                  <button onClick={() => void transition("editorial_review")} disabled={busy}>
-                    Send to editor
-                  </button>
-                )}
-                {status === "editorial_review" && ["editor", "super_admin"].includes(actorRole) && (
-                  <button
-                    type="button"
-                    onClick={() => void transition("ready_for_review")}
-                    disabled={busy}
-                  >
-                    Ready for owner
-                  </button>
-                )}
-                {status === "ready_for_review" && actorRole === "super_admin" && (
-                  <button onClick={() => void transition("owner_review")} disabled={busy}>
-                    Start owner review
-                  </button>
-                )}
-                {status === "owner_review" && actorRole === "super_admin" && (
-                  <button onClick={() => void transition("approved")} disabled={busy}>
-                    Approve
-                  </button>
-                )}
-                {status === "approved" && actorRole === "super_admin" && (
-                  <button onClick={() => void transition("published")} disabled={busy}>
-                    Publish
-                  </button>
-                )}
-                {status === "approved" && actorRole === "super_admin" && (
+            {story && live && (
+              <>
+                <Link className="nr-button" href={`/article/${story.slug}`} target="_blank">
+                  View on the website
+                </Link>
+                {isOwner && (
                   <>
                     <label>
-                      Schedule in your local time
-                      <input
-                        type="datetime-local"
-                        value={scheduleLocal}
-                        onChange={(event) => setScheduleLocal(event.target.value)}
+                      What did you correct? Readers will see this.
+                      <textarea
+                        rows={3}
+                        value={reason}
+                        onChange={(event) => setReason(event.target.value)}
                       />
                     </label>
-                    <button onClick={() => void schedule()} disabled={busy || !scheduleLocal}>
-                      Schedule
+                    <button
+                      type="button"
+                      className="nr-button nr-button-primary"
+                      disabled={busy}
+                      onClick={() => void publishCorrection()}
+                    >
+                      Publish correction
                     </button>
                   </>
                 )}
-                {status === "scheduled" && actorRole === "super_admin" && (
-                  <button onClick={() => void transition("published")} disabled={busy}>
-                    Publish scheduled story
-                  </button>
-                )}
-              </div>
-              <label>
-                {["published", "updated"].includes(status)
-                  ? "Visible correction notice"
-                  : "Reason for hold, rejection or archive"}
-                <textarea value={reason} onChange={(event) => setReason(event.target.value)} />
-              </label>
-              <details className="newsroom-audit-disclosure">
-                <summary>Story history</summary>
-                <p>
-                  <Link href={`/newsroom/story/${story.id}/history`}>Compare saved revisions</Link>
-                </p>
-                <ol className="newsroom-audit">
-                  {history.map((item, index) => (
-                    <li key={index}>
-                      <time dateTime={item.at}>
-                        {new Date(item.at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}
-                      </time>{" "}
-                      — {item.action}
-                      {item.reason && `: ${item.reason}`}
+              </>
+            )}
+          </section>
+
+          {story && (
+            <section className="editor-panel" aria-label="Before publishing">
+              <h2>Before publishing</h2>
+              {qualityIssues.length ? (
+                <ul className="editor-issues">
+                  {qualityIssues.map((issue, index) => (
+                    <li key={`${issue.code}-${index}`} data-blocking={issue.blocking}>
+                      {issue.message}
                     </li>
                   ))}
-                </ol>
-              </details>
-            </>
+                </ul>
+              ) : (
+                <p className="editor-ready">Nothing to fix.</p>
+              )}
+            </section>
+          )}
+
+          <section className="editor-panel" aria-label="Story details">
+            <h2>Details</h2>
+            <label>
+              Section
+              <select
+                value={form.category}
+                disabled={!canWrite}
+                onChange={(event) => update("category", event.target.value)}
+              >
+                {categories
+                  .filter((item) => item.slug !== "latest")
+                  .map((item) => (
+                    <option key={item.slug} value={item.slug}>
+                      {item.label}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Kind of story
+              <select
+                value={form.type}
+                disabled={!canWrite}
+                onChange={(event) => update("type", event.target.value as StoryInput["type"])}
+              >
+                <option value="news">News</option>
+                <option value="analysis">Analysis</option>
+                <option value="explainer">Explainer</option>
+                <option value="product_update">Product update</option>
+                <option value="opportunity">Opportunity</option>
+                <option value="research_report">Research report</option>
+              </select>
+            </label>
+            <label>
+              Checking needed
+              <select
+                value={form.riskLevel ?? "standard"}
+                disabled={!canWrite}
+                onChange={(event) => update("riskLevel", event.target.value as "standard" | "high")}
+              >
+                <option value="standard">Normal</option>
+                <option value="high">High risk: two separate sources</option>
+              </select>
+            </label>
+            <label>
+              Web address
+              <input
+                value={form.slug}
+                disabled={!canWrite}
+                onChange={(event) => {
+                  setSlugCustomized(true);
+                  update("slug", slugFromHeadline(event.target.value));
+                }}
+                pattern="[a-z0-9-]+"
+              />
+            </label>
+            <p className="newsroom-note">
+              {form.slug ? `/article/${form.slug}` : "It is made from the headline as you type."}
+            </p>
+            {canWrite && slugCustomized && (
+              <button
+                type="button"
+                className="nr-button"
+                onClick={() => {
+                  setSlugCustomized(false);
+                  update("slug", slugFromHeadline(form.headline));
+                }}
+              >
+                Make it from the headline
+              </button>
+            )}
+            <p className="newsroom-note">By {form.authorName}</p>
+          </section>
+
+          {story && (
+            <details className="editor-panel">
+              <summary>History</summary>
+              <p>
+                <Link href={`/newsroom/story/${story.id}/history`}>Compare saved versions</Link>
+              </p>
+              <ol className="newsroom-audit">
+                {history.map((item, index) => (
+                  <li key={index}>
+                    <time dateTime={item.at}>
+                      {new Date(item.at).toLocaleString("en-KE", { timeZone: "Africa/Nairobi" })}
+                    </time>
+                    : {item.action}
+                    {item.reason && `. ${item.reason}`}
+                  </li>
+                ))}
+              </ol>
+            </details>
           )}
         </aside>
       </div>

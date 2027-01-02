@@ -12,7 +12,6 @@ export default async function ForgotPassword({
   return (
     <main className="auth-page">
       <section className="auth-card">
-        <p className="eyebrow">ACCOUNT SECURITY</p>
         <h1>{token ? "Choose a new password." : "Reset your password."}</h1>
         {reset && (
           <p role="status" className="auth-feedback">
@@ -64,7 +63,7 @@ export default async function ForgotPassword({
           </form>
         )}
         <Link className="auth-back" href="/sign-in">
-          ← Back to sign in
+          Back to sign in
         </Link>
       </section>
     </main>

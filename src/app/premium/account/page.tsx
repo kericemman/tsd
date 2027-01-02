@@ -79,7 +79,6 @@ export default async function PremiumAccount({ searchParams }: Props) {
     <div className="site-shell premium-account">
       <header className="premium-account-head">
         <div>
-          <p className="eyebrow">Tech Stories Daily / Your account</p>
           <h1>Your intelligence desk.</h1>
           <p>One place for your focus, delivery choices and membership.</p>
         </div>

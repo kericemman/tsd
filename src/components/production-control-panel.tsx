@@ -168,17 +168,16 @@ export function ProductionControlPanel({
   return (
     <section className="production-control-panel" aria-labelledby="production-control-title">
       <div>
-        <p className="eyebrow">WORKFLOW CONTROL</p>
         <h2 id="production-control-title">
           {globalPaused
-            ? "Global automation is paused"
+            ? "Automation is paused"
             : paused
-              ? "Production is paused"
-              : "Production can continue"}
+              ? "This story is paused"
+              : "This story can continue"}
         </h2>
         <p>
           {globalPaused
-            ? "Only a super admin can allow one manually selected story to continue. Other work remains paused."
+            ? "The owner can let this one story continue. Everything else stays paused."
             : paused
               ? reason || "An editor paused this story."
               : "Pause this story if it needs a closer look."}
@@ -187,7 +186,7 @@ export function ProductionControlPanel({
       {canControl && (
         <div className="production-control-actions">
           <label>
-            <span>Reason for pause or resume</span>
+            <span>Why? (at least 8 letters)</span>
             <input
               value={reason}
               onChange={(event) => setReason(event.target.value)}
@@ -196,26 +195,26 @@ export function ProductionControlPanel({
             />
           </label>
           <button type="button" onClick={toggle} disabled={busy || reason.trim().length < 8}>
-            {busy ? "Saving…" : paused ? "Resume production" : "Pause production"}
+            {busy ? "Saving…" : paused ? "Continue story" : "Pause story"}
           </button>
           <button type="button" onClick={toggleStage} disabled={busy || reason.trim().length < 8}>
-            {pausedStages.includes(currentStage) ? "Resume this stage" : "Pause this stage"}
+            {pausedStages.includes(currentStage) ? "Continue this step" : "Pause this step"}
           </button>
           <button
             type="button"
             onClick={requestCancellation}
             disabled={busy || cancellationRequested || reason.trim().length < 8}
           >
-            {cancellationRequested ? "Cancellation requested" : "Request cancellation"}
+            {cancellationRequested ? "Stop requested" : "Stop this story"}
           </button>
           {cancellationRequested && (
             <button type="button" onClick={acknowledgeCancellation} disabled={busy}>
-              Acknowledge cancellation
+              Confirm stop
             </button>
           )}
           {canGrantPauseOverride && globalPaused && selectionMode === "manual" && (
             <div className="production-pause-override">
-              <strong>Single-story pause override</strong>
+              <strong>Let this story continue</strong>
               {pauseOverride?.productionId === productionId ? (
                 <>
                   <p>
@@ -230,16 +229,16 @@ export function ProductionControlPanel({
                     onClick={() => setPauseOverride("revoke_pause_override")}
                     disabled={busy || reason.trim().length < 8}
                   >
-                    Revoke story override
+                    Take permission back
                   </button>
                 </>
               ) : pauseOverride ? (
-                <p>Another story currently holds the single active override.</p>
+                <p>Another story has this permission now.</p>
               ) : currentStage === "evidence" ? (
                 <>
                   <p>
-                    Allow this manually selected story through evidence and research for up to 30
-                    minutes. The global pause stays on.
+                    It can collect sources and do research for up to 30 minutes. Everything else
+                    stays paused.
                   </p>
                   <button
                     type="button"
@@ -250,7 +249,7 @@ export function ProductionControlPanel({
                   </button>
                 </>
               ) : (
-                <p>A story override can only be granted before its evidence stage starts.</p>
+                <p>This is only possible before the first step starts.</p>
               )}
             </div>
           )}

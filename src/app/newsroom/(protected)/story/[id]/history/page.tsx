@@ -4,7 +4,7 @@ import { currentStaff } from "@/modules/newsroom/auth";
 import { getNewsroomStory, listStoryHistory } from "@/modules/newsroom/store";
 import { revisionChanges } from "@/modules/newsroom/revisions";
 import { storyBlocks } from "@/modules/newsroom/story";
-import { DeskHeader } from "@/components/newsroom-desk";
+import { DeskEmpty, DeskHeader } from "@/components/newsroom-desk";
 
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -23,11 +23,16 @@ export default async function HistoryPage({ params }: { params: Promise<{ id: st
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="Story history"
         title={story.headline}
         description="See what changed in each saved version."
         actions={<Link href={`/newsroom/story/${id}`}>Back to editor</Link>}
       />
+      {!revisions.length && (
+        <DeskEmpty
+          title="No saved versions yet"
+          detail="They appear here after you save the story."
+        />
+      )}
       <ol className="desk-list">
         {revisions.map((item, index) => (
           <li className="desk-item" key={item.revision}>
@@ -40,7 +45,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ id: st
             <p>
               Changed:{" "}
               {revisionChanges(revisions[index + 1]?.snapshot, item.snapshot).join(", ") ||
-                "No content fields"}
+                "Only its status"}
             </p>
             <details className="desk-disclosure">
               <summary>Read saved story</summary>

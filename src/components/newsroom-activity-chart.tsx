@@ -19,15 +19,14 @@ export function NewsroomActivityChart({ days }: { days: ActivityDay[] }) {
   const publishedTotal = days.reduce((sum, day) => sum + day.published, 0);
   return (
     <section className="studio-chart-panel" aria-labelledby="activity-heading">
-      <div className="studio-panel-head">
+      <div className="studio-chart-head">
         <div>
-          <p className="eyebrow">THE LAST 14 DAYS</p>
-          <h2 id="activity-heading">Newsroom activity</h2>
-          <p>Collected leads and published stories, from saved records.</p>
+          <h2 id="activity-heading">Last 14 days</h2>
+          <p>Topics found and stories published each day.</p>
         </div>
         <div className="studio-chart-totals" aria-label="Activity totals">
           <span>
-            <i className="studio-dot studio-dot-leads" /> {leadTotal} leads
+            <i className="studio-dot studio-dot-leads" /> {leadTotal} topics found
           </span>
           <span>
             <i className="studio-dot studio-dot-published" /> {publishedTotal} published
@@ -38,14 +37,8 @@ export function NewsroomActivityChart({ days }: { days: ActivityDay[] }) {
         <svg
           viewBox="0 0 690 225"
           role="img"
-          aria-label={`Last 14 days: ${leadTotal} leads collected and ${publishedTotal} stories published`}
+          aria-label={`Last 14 days: ${leadTotal} topics found and ${publishedTotal} stories published`}
         >
-          <defs>
-            <linearGradient id="studio-lead-fill" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor="#2b7fbb" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#2b7fbb" stopOpacity="0.01" />
-            </linearGradient>
-          </defs>
           {[0, 0.5, 1].map((step) => {
             const y = 180 - step * 142;
             return (
@@ -57,7 +50,6 @@ export function NewsroomActivityChart({ days }: { days: ActivityDay[] }) {
               </g>
             );
           })}
-          <polygon points={`48,180 ${leadPoints} 646,180`} fill="url(#studio-lead-fill)" />
           <polyline points={leadPoints} className="studio-chart-line studio-chart-line-leads" />
           <polyline
             points={publishedPoints}

@@ -4,9 +4,11 @@ import { HeaderDisclosure, SectionNav } from "@/components/section-nav";
 import { brand } from "@/modules/domain/brand";
 import { categories } from "@/modules/publication/categories";
 import { publicFeatures } from "@/modules/publication/features";
+import { formatEditionDate } from "@/modules/publication/presentation";
 import { currentPremiumUser } from "@/modules/premium/auth";
 
 const sections = [
+  { label: "Home", href: "/" },
   { label: "Latest", href: "/latest" },
   { label: "Kenya", href: "/kenya" },
   { label: "Africa", href: "/africa" },
@@ -32,6 +34,7 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
       </a>
       <header className="site-header">
         <div className="site-shell masthead">
+          <p className="masthead-date">{formatEditionDate(new Date())}</p>
           <Link
             className="brand-logo"
             href={preview ? "/design-preview/article" : "/"}
@@ -60,6 +63,11 @@ export async function SiteHeader({ preview = false }: { preview?: boolean }) {
               </svg>
               <span>Search</span>
             </Link>
+            {process.env.EMAIL_SIGNUP_OPEN === "true" && (
+              <Link className="header-email" href="/#daily-email">
+                Get the daily email
+              </Link>
+            )}
             {features.brief && (
               <Link className="header-brief" href="/brief">
                 TSD Brief

@@ -65,13 +65,7 @@ export function PublicRegistrationForm({ returnTo, plan }: { returnTo: string; p
         type="submit"
         disabled={submitting || !matches || password.length < 12}
       >
-        {submitting ? (
-          "Creating account…"
-        ) : (
-          <>
-            Create account <span aria-hidden="true">→</span>
-          </>
-        )}
+        {submitting ? "Creating account…" : <>Create account</>}
       </button>
     </form>
   );

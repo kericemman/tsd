@@ -35,23 +35,21 @@ export function CitationAuditPanel({
 
   return (
     <section className="newsroom-panel" aria-label="Citation and evidence audit">
-      <p className="eyebrow">Citation & evidence</p>
-      <h2>Check this revision</h2>
+      <h2>Check the sources</h2>
       <p>
-        Find missing source links, recorded contradictions and broken URLs. This check cannot verify
-        facts or change a claim’s editorial status.
+        Looks for missing or broken source links. It cannot tell you whether the facts are true.
       </p>
       <button type="button" disabled={busy} onClick={() => void run()}>
-        {busy ? "Checking sources…" : report ? "Run again" : "Run citation audit"}
+        {busy ? "Checking sources…" : report ? "Check again" : "Check now"}
       </button>
       <p role="status">{message}</p>
       {report && (
         <div>
           <p>
-            Revision {report.revision} · {report.status.replaceAll("_", " ")} ·{" "}
-            {report.findings.length} finding(s)
+            Version {report.revision} · {report.status.replaceAll("_", " ")} ·{" "}
+            {report.findings.length} to look at
           </p>
-          <h3>Findings</h3>
+          <h3>What we found</h3>
           {report.findings.length ? (
             <ul>
               {report.findings.map((finding, index) => (
@@ -61,10 +59,7 @@ export function CitationAuditPanel({
               ))}
             </ul>
           ) : (
-            <p>
-              No structural citation or recorded contradiction warnings. Source text still needs
-              human review.
-            </p>
+            <p>No missing sources. Please still read the sources yourself.</p>
           )}
           <h3>Source links</h3>
           <ul>
@@ -75,23 +70,21 @@ export function CitationAuditPanel({
                 </a>{" "}
                 —{" "}
                 {source.reachable === true
-                  ? "reachable"
+                  ? "opens"
                   : source.reachable === false
-                    ? "unreachable"
-                    : "not confirmed"}{" "}
+                    ? "does not open"
+                    : "not checked"}{" "}
                 ({source.detail})
               </li>
             ))}
           </ul>
-          <h3>Possible factual statements</h3>
-          <p>
-            Suggested mappings come from each paragraph’s citation. They do not prove the statement.
-          </p>
+          <h3>Facts to read carefully</h3>
+          <p>The source linked to a paragraph does not prove that the sentence is true.</p>
           <ul>
             {(report.proposedClaims ?? []).map((claim, index) => (
               <li key={`${claim.blockIndex}-${index}`}>
-                Block {claim.blockIndex + 1}: {claim.text} · {claim.suggestedSourceIds.length}{" "}
-                source suggestion(s)
+                Paragraph {claim.blockIndex + 1}: {claim.text} · {claim.suggestedSourceIds.length}{" "}
+                {claim.suggestedSourceIds.length === 1 ? "source" : "sources"}
               </li>
             ))}
           </ul>

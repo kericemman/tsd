@@ -82,10 +82,10 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
     try {
       const response = await fetch("/api/newsroom/automation/run", { method: "POST" });
       if (!response.ok) throw new Error(await runProblem(response));
-      setMessage("Candidate evaluation queued. Open Stories in preparation to monitor each stage.");
+      setMessage("Checking topics now. Follow it in Stories in preparation.");
       router.refresh();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Could not queue evaluation.");
+      setMessage(error instanceof Error ? error.message : "Could not start the check.");
     } finally {
       setPending(false);
     }
@@ -131,7 +131,7 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
         const run = await fetch("/api/newsroom/automation/run", { method: "POST" });
         setMessage(
           run.ok
-            ? "Candidate evaluation queued. Follow progress in Stories in preparation."
+            ? "Automation is on and checking topics now."
             : `Automation is on. ${await runProblem(run)}`,
         );
       }
@@ -146,16 +146,15 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
     <section className="automation-live" aria-label="Live automation monitor">
       <div className="automation-live-head">
         <div>
-          <p className="automation-live-kicker">
-            <span className={running && connected ? "live-dot" : "live-dot off"} /> AUTOMATION
-            CONTROL
-          </p>
-          <h2>Live production monitor</h2>
-          <p>Follow each story from evidence to your review.</p>
+          <h2>
+            <span className={running && connected ? "live-dot" : "live-dot off"} /> Automation is{" "}
+            {running ? "on" : "paused"}
+          </h2>
+          <p>It chooses topics and prepares stories. You still approve each one.</p>
         </div>
         <button
           type="button"
-          className="studio-new-story"
+          className="nr-button nr-button-primary"
           disabled={pending || !connected}
           onClick={() => void toggle()}
         >
@@ -164,19 +163,15 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
       </div>
       <div className="automation-live-metrics">
         <div>
-          <small>System status</small>
-          <strong>{running ? "Enabled" : "Paused"}</strong>
+          <small>Runs</small>
+          <strong>Every {settings.scheduleHours} hours</strong>
         </div>
         <div>
-          <small>Schedule</small>
-          <strong>Every {settings.scheduleHours}h</strong>
+          <small>Most runs per day</small>
+          <strong>{settings.maxRunsPerDay}</strong>
         </div>
         <div>
-          <small>Daily run limit</small>
-          <strong>{settings.maxRunsPerDay} runs</strong>
-        </div>
-        <div>
-          <small>Next window · Nairobi</small>
+          <small>Next run (Nairobi time)</small>
           <strong>
             {running && live
               ? new Intl.DateTimeFormat("en-KE", {
@@ -184,30 +179,29 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
                   hour: "numeric",
                   minute: "2-digit",
                 }).format(new Date(live.nextAt))
-              : "—"}
+              : "Not planned"}
           </strong>
         </div>
       </div>
       <p className="automation-live-caption">
         {settings.paidAiExecutionEnabled
-          ? `Paid text enabled · USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} ${settings.aiBudgetPeriod === "daily" ? "per day" : "in total, no reset"}`
-          : "Paid AI is disabled."}{" "}
-        Owner approval remains required.
+          ? `Paid AI is on: USD ${(settings.dailyAiBudgetCents / 100).toFixed(2)} ${settings.aiBudgetPeriod === "daily" ? "per day" : "in total"}.`
+          : "Paid AI is off."}
       </p>
       {running && (
         <button
           type="button"
-          className="studio-new-story"
+          className="nr-button nr-button-primary"
           disabled={pending || !connected}
           onClick={() => void runNow()}
         >
-          Run candidate evaluation now
+          Check topics now
         </button>
       )}
       <div className="automation-live-feed">
         <div className="automation-live-feed-head">
-          <strong>Recent story activity</strong>
-          <Link href="/newsroom/production">All production →</Link>
+          <strong>Latest stories in preparation</strong>
+          <Link href="/newsroom/production">See all</Link>
         </div>
         {live?.jobs.length ? (
           live.jobs.map((job) => (
@@ -232,22 +226,14 @@ export function AutomationRunConsole({ initial }: { initial: AutomationSettingsR
             </article>
           ))
         ) : (
-          <p>
-            {connected
-              ? "No recent production activity to display."
-              : "Live activity is unavailable."}
-          </p>
+          <p>{connected ? "Nothing in preparation yet." : "Cannot load this right now."}</p>
         )}
       </div>
-      <p className="automation-live-links">
-        <Link href="/newsroom/production">Monitor production stages →</Link> ·{" "}
-        <Link href="/newsroom/automation">Settings and limits →</Link>
-      </p>
       <p role="status" aria-live="polite" className="automation-live-caption">
         {message ||
           (!connected
             ? "Connection lost. Refresh to reconnect."
-            : "Status refreshes every 15 seconds. The background worker must be running.")}
+            : "This page updates by itself. The background worker must be running.")}
       </p>
     </section>
   );

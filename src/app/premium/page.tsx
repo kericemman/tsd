@@ -85,7 +85,6 @@ export default async function PremiumPage() {
       <section className="premium-hero">
         <div className="site-shell premium-hero-grid">
           <div className="premium-hero-copy">
-            <p className="eyebrow">TECH STORIES DAILY / PREMIUM</p>
             <h1>
               See the signal. <em>Understand what comes next.</em>
             </h1>
@@ -99,7 +98,7 @@ export default async function PremiumPage() {
                 <span aria-hidden="true">↗</span>
               </Link>
               <Link className="premium-quiet-link" href="/latest">
-                Read the latest stories →
+                Read the latest stories
               </Link>
             </div>
             <p className="premium-hero-fine">
@@ -113,7 +112,6 @@ export default async function PremiumPage() {
 
       <section className="site-shell premium-benefits">
         <div className="premium-section-heading">
-          <p className="eyebrow">A more useful signal</p>
           <h2>Built around what matters to you.</h2>
           <p>
             Clear status labels distinguish the editorial foundation from features still being
@@ -130,11 +128,9 @@ export default async function PremiumPage() {
             />
           </figure>
           <div className="premium-benefit-grid">
-            {benefits.map((benefit, index) => (
+            {benefits.map((benefit) => (
               <article key={benefit.title}>
-                <span>
-                  {String(index + 1).padStart(2, "0")} / {benefit.state}
-                </span>
+                <span>{benefit.state}</span>
                 <h3>{benefit.title}</h3>
                 <p>{benefit.text}</p>
               </article>
@@ -146,7 +142,6 @@ export default async function PremiumPage() {
       <section className="premium-how">
         <div className="site-shell premium-how-grid">
           <div>
-            <p className="eyebrow">The experience</p>
             <h2>Personal intelligence, with you in control.</h2>
             <p>
               Choose topics and regions, set a useful rhythm and select a delivery channel when each
@@ -181,7 +176,6 @@ export default async function PremiumPage() {
       <section className="site-shell premium-plans-section">
         <div className="premium-plans-intro">
           <div className="premium-section-heading">
-            <p className="eyebrow">Plans</p>
             <h2>Pricing will be clear before checkout opens.</h2>
             <p>
               Any displayed amounts come directly from the configured plan catalogue. Payment
@@ -201,7 +195,6 @@ export default async function PremiumPage() {
           <div className="premium-configured-plans">
             {plans.map((plan) => (
               <article key={plan.id}>
-                <p className="eyebrow">{plan.billingPeriod}</p>
                 <h3>{plan.title}</h3>
                 <strong>
                   {money(plan.amountMinor)} <small>/ {plan.billingPeriod}</small>
@@ -226,7 +219,7 @@ export default async function PremiumPage() {
         )}
         <div className="premium-access-compare">
           <article>
-            <p className="eyebrow">Free access</p>
+            <p className="plan-note">Free access</p>
             <h3>Read TSD</h3>
             <p>
               Public reporting, explainers and the TSD Brief remain available without a
@@ -234,7 +227,7 @@ export default async function PremiumPage() {
             </p>
           </article>
           <article>
-            <p className="eyebrow">Premium access</p>
+            <p className="plan-note">Premium access</p>
             <h3>Personalized intelligence</h3>
             <p>
               Preferences and account foundations exist. Briefing delivery, paid access and WhatsApp
@@ -246,7 +239,6 @@ export default async function PremiumPage() {
 
       <section className="site-shell premium-faq">
         <div className="premium-faq-intro">
-          <p className="eyebrow">Good to know</p>
           <h2>Questions, answered.</h2>
           <p>What is included, what is still being prepared, and what to expect next.</p>
         </div>
@@ -273,7 +265,6 @@ export default async function PremiumPage() {
           />
         </div>
         <div className="premium-close-content">
-          <p className="eyebrow">Start with TSD</p>
           <h2>{user ? "Your account is ready." : "Stay informed, without the noise."}</h2>
           <p>
             Create an account to save your preferences. Registration does not grant paid access or
@@ -284,7 +275,7 @@ export default async function PremiumPage() {
               {user ? "Manage your account" : registrationOpen ? "Create an account" : "Sign in"}
             </Link>
             <Link className="premium-quiet-link" href="/editorial-policy">
-              How we report →
+              How we report
             </Link>
           </div>
         </div>

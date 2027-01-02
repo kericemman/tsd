@@ -8,7 +8,6 @@ export const metadata = {
 export default function PremiumPaymentReturn() {
   return (
     <div className="site-shell standard-content premium-return" style={{ maxWidth: 680 }}>
-      <p className="eyebrow">Tech Stories Daily Premium</p>
       <h1>Payment processing</h1>
       <p>
         Thanks. We are confirming the transaction with the payment provider. Returning here does not

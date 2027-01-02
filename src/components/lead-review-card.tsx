@@ -30,77 +30,74 @@ export function LeadReviewCard({
   const available = !["ignored", "rejected", "merged"].includes(candidate.status);
   const gaps = classification?.missingEvidence.length
     ? classification.missingEvidence
-    : ["Evidence pack not created", "Independent corroboration not checked"];
+    : ["Collect the sources", "Check that a second source agrees"];
   const novelty =
     clusterSize === undefined
-      ? "Event grouping pending"
+      ? "Not compared yet"
       : clusterSize === 1
-        ? "First lead in this event group"
-        : `${clusterSize} leads grouped around this event`;
+        ? "Only this one so far"
+        : `${clusterSize} topics about the same news`;
 
   return (
     <section className="lead-review-card" aria-labelledby="lead-review-title">
       <div className="lead-review-header">
         <div>
-          <p className="eyebrow">EDITORIAL LEAD REVIEW</p>
-          <h2 id="lead-review-title">Prepare this event?</h2>
-          <p>Selection records an editor decision and opens an evidence-stage job.</p>
+          <h2 id="lead-review-title">Make this a story?</h2>
+          <p>
+            We open a page where you collect the sources first. Nothing is written or published yet.
+          </p>
         </div>
-        <span className="lead-review-state">{job ? "Selected" : "Unselected"}</span>
+        <span className="lead-review-state">{job ? "Story started" : "Not started"}</span>
       </div>
       <div className="lead-review-facts">
         <div>
-          <span>Source authority</span>
+          <span>Source</span>
           <strong>{candidate.sourceAuthority.replaceAll("_", " ")}</strong>
           <small>{candidate.sourceName}</small>
         </div>
         <div>
-          <span>Event time</span>
-          <strong>
-            {candidate.publishedAt ? localTime(candidate.publishedAt) : "Not supplied"}
-          </strong>
-          <small>Detected {localTime(candidate.detectedAt)}</small>
+          <span>Published</span>
+          <strong>{candidate.publishedAt ? localTime(candidate.publishedAt) : "Not known"}</strong>
+          <small>Found {localTime(candidate.detectedAt)}</small>
         </div>
         <div>
-          <span>Region and relevance</span>
+          <span>Place</span>
           <strong>{candidate.region}</strong>
           <small>
             {classification
-              ? `AI triage: ${classification.geography} · unverified`
-              : "Kenya/Africa impact not assessed"}
+              ? `AI thinks: ${classification.geography}`
+              : "Meaning for Kenya not checked yet"}
           </small>
         </div>
         <div>
-          <span>Novelty signal</span>
+          <span>Other reports</span>
           <strong>{novelty}</strong>
-          <small>Grouping does not verify the event</small>
         </div>
       </div>
       <div className="lead-review-bottom">
         <div>
-          <h3>Evidence gaps</h3>
+          <h3>Still to do</h3>
           <ul>
             {gaps.map((gap) => (
               <li key={gap}>{gap}</li>
             ))}
           </ul>
-          {classification && <p className="newsroom-note">AI triage: {classification.rationale}</p>}
+          {classification && <p className="newsroom-note">AI note: {classification.rationale}</p>}
         </div>
         <div className="lead-review-decision">
           {job ? (
             <Link className="newsroom-button" href={`/newsroom/production/${job.id}`}>
-              Open production job
+              Continue this story
             </Link>
           ) : !available ? (
-            <p className="newsroom-note">This lead cannot be prepared in its current status.</p>
+            <p className="newsroom-note">This topic was ignored, rejected or merged.</p>
           ) : source?.status !== "active" ? (
-            <p className="newsroom-note">The source must be active before selection.</p>
+            <p className="newsroom-note">Switch on its news source first.</p>
           ) : canPrepare ? (
             <PrepareStoryButton candidateId={candidate.id} clusterId={candidate.clusterId} />
           ) : (
-            <p className="newsroom-note">An editor or the owner selects leads for production.</p>
+            <p className="newsroom-note">Only an editor or the owner can start a story.</p>
           )}
-          <small>Selection does not write or publish a story.</small>
         </div>
       </div>
     </section>

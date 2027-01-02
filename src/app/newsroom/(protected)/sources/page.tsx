@@ -17,10 +17,9 @@ export default async function SourcesPage() {
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="SOURCES & LEADS"
-        title="Sources"
+        title="News sources"
         description="Manage the approved feeds and official sites that bring leads into the newsroom."
-        actions={<Link href="/newsroom/collector">Collector status →</Link>}
+        actions={<Link href="/newsroom/collector">Collector status</Link>}
       />
       <div className="desk-section-head">
         <div>
@@ -34,7 +33,7 @@ export default async function SourcesPage() {
             <article className="desk-item" key={source.id}>
               <div className="desk-item-head">
                 <h2>{source.name}</h2>
-                <span className="desk-status" data-state={source.status}>
+                <span className="nr-status" data-status={source.status}>
                   {source.status}
                 </span>
               </div>
@@ -45,7 +44,7 @@ export default async function SourcesPage() {
               </div>
               <div className="desk-item-actions">
                 <a href={source.homepage} target="_blank" rel="noopener noreferrer">
-                  Visit source ↗
+                  Visit source
                 </a>
               </div>
               <details className="desk-disclosure">

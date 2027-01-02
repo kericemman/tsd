@@ -25,7 +25,7 @@ export default async function AuthorPage({ params }: Props) {
   const stories = await publicationRepository.listStories({ limit: 30 });
   return (
     <PageFrame>
-      <PageHeading eyebrow="Author" title={author.name} description={author.biography} />
+      <PageHeading title={author.name} description={author.biography} />
       <div className="site-shell standard-content">
         <StoryList stories={stories.filter((story) => story.authorName === author.name)} />
       </div>

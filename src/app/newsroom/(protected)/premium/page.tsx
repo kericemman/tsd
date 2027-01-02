@@ -20,14 +20,13 @@ export default async function PremiumOperations({
   return (
     <main className="newsroom-shell desk-page">
       <DeskHeader
-        label="PREMIUM SUPPORT"
-        title="Payments and access"
+        title="Payments"
         description="Resolve pending payments and inspect recent attempts. Subscription access follows verified payment records."
       />
       <section className="desk-item" aria-labelledby="payment-check-heading">
         <div className="desk-item-head">
           <h2 id="payment-check-heading">Check pending payments</h2>
-          <span className="desk-status" data-state={data.pending > 0 ? "pending" : "active"}>
+          <span className="nr-status" data-status={data.pending > 0 ? "pending" : "active"}>
             {data.pending} pending
           </span>
         </div>

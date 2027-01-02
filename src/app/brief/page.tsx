@@ -15,7 +15,6 @@ export default async function BriefIndexPage() {
   return (
     <PageFrame>
       <PageHeading
-        eyebrow="Daily intelligence"
         title="TSD Brief"
         description="Important developments, with context and links to the original evidence."
       />
@@ -25,7 +24,6 @@ export default async function BriefIndexPage() {
             {briefs.map((brief) => (
               <article className="story-row" key={brief.id}>
                 <div>
-                  <p className="eyebrow">Daily Brief</p>
                   <h2>
                     <Link href={`/brief/${brief.slug}`}>{brief.title}</Link>
                   </h2>

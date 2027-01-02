@@ -32,7 +32,6 @@ export default async function RegisterPage({
             unoptimized
           />
         </Link>
-        <p className="eyebrow">A MORE PERSONAL BRIEF</p>
         <h1>Create your account.</h1>
         <p>Save your interests and manage your TSD membership in one place.</p>
         {!open && (
@@ -73,7 +72,7 @@ export default async function RegisterPage({
           Already have an account? <Link href={`/sign-in?${suffix}`}>Sign in</Link>
         </p>
         <Link className="auth-back" href="/">
-          ← Back to the publication
+          Back to the publication
         </Link>
       </section>
     </main>

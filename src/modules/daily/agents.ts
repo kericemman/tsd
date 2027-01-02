@@ -1,3 +1,4 @@
+import { authenticityHeading, whyItMattersHeading } from "@/modules/publication/story-headings";
 import { z } from "zod";
 import { runStructuredTask, type StructuredTaskRuntime } from "@/modules/ai/gateway";
 import { brand } from "@/modules/domain/brand";
@@ -86,7 +87,7 @@ Write one original article from the supplied reports.
 - Use only facts in the reports. Never add names, numbers, dates, prices, quotes or background that they do not contain. If the reports disagree, say so and say who reported what.
 - Write simple English that a 12-year-old or someone who learned English at school can follow. Keep most sentences under 15 words. Use everyday words, no idioms and no marketing language. The first time a technical term appears, explain it in the same sentence.
 - Write it in your own words. Do not copy sentences from a report. Say which publication reported something when only one did.
-- Open with what happened and why a reader should care. One paragraph must explain what it means for ordinary people or businesses. Mention Kenya or Africa only when the reports give a reason to.
+- Open with what happened and why a reader should care. The last paragraph must explain what it means for ordinary people or businesses, in at most 50 words, with the heading "${whyItMattersHeading}". Mention Kenya or Africa only when the reports give a reason to.
 - Write 4 to 7 paragraphs of 2 to 4 sentences. Give a short heading to at most 3 of them and null to the rest. In sourceIds, list the reports that support each paragraph.
 - headline: plain and specific, under 90 characters, no clickbait. standfirst: one sentence.
 - emailSummary: two plain sentences for the daily email that make sense without the article.
@@ -268,8 +269,6 @@ export function sourceStatement(publishers: string[]): string {
   const names = `${publishers.slice(0, -1).join(", ")} and ${publishers.at(-1)}`;
   return `We compared ${publishers.length} reports, by ${names}. We did not contact the people or companies in the story ourselves.`;
 }
-
-export const authenticityHeading = "How well confirmed is this?";
 
 const partNames: Record<string, string> = {
   headline: "headline",

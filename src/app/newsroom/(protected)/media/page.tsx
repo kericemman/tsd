@@ -9,9 +9,8 @@ export default async function NewsroomMediaPage() {
     <main className="newsroom-shell newsroom-media-page">
       <header className="newsroom-top">
         <div>
-          <p className="eyebrow">NEWSROOM / LIBRARY</p>
-          <h1>Media library</h1>
-          <p>Review image provenance, rights and story use from one place.</p>
+          <h1>Pictures</h1>
+          <p>Add pictures, check their rights and see where they are used.</p>
         </div>
       </header>
       <NewsroomMediaLibrary canReview={actor?.role === "super_admin" || actor?.role === "editor"} />
