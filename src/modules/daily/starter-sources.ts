@@ -49,7 +49,9 @@ export const starterSources: SourceInput[] = [
   feed("Engadget", "https://www.engadget.com/rss.xml", "https://www.engadget.com", "Global", [
     "products",
   ]),
-  feed("GitHub Blog", "https://github.blog/feed/", "https://github.blog", "Global", ["developers"]),
+  feed("GitHub Blog", "https://blog.github.com/feed/", "https://github.blog", "Global", [
+    "developers",
+  ]),
   feed(
     "Opportunities For Africans",
     "https://www.opportunitiesforafricans.com/feed/",
@@ -66,10 +68,17 @@ export const starterSources: SourceInput[] = [
   ),
 ];
 
+/** Addresses that moved. The old one is paused so that it stops failing every hour. */
+const movedFeeds = ["https://github.blog/feed/"];
+
 /** Adds and switches on the feeds that are missing. Feeds the owner paused stay paused. */
 export async function addStarterSources(actor: StaffActor): Promise<number> {
   if (!actor.active || actor.role !== "super_admin") throw new Error("FORBIDDEN");
   const known = new Map((await listSources()).map((source) => [source.url, source]));
+  for (const url of movedFeeds) {
+    const old = known.get(url);
+    if (old?.status === "active") await setSourceStatus(old.id, "paused", actor);
+  }
   let added = 0;
   for (const input of starterSources) {
     const source = known.get(input.url) ?? (await addSource(input, actor));

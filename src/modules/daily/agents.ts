@@ -101,6 +101,7 @@ Write one original article from the supplied reports.
 - Write simple English that a 12-year-old or someone who learned English at school can follow. Keep most sentences under 15 words. Use everyday words, no idioms and no marketing language. The first time a technical term appears, explain it in the same sentence.
 - Write it in your own words. Do not copy sentences from a report. Say which publication reported something when only one did.
 - Open with what happened and why a reader should care. The last paragraph must explain what it means for ordinary people or businesses, in at most 50 words, with the heading "${whyItMattersHeading}". Mention Kenya or Africa only when the reports give a reason to.
+- When a story is about law, money, safety or health, state bans, limits and warnings as plainly as the reports do, and keep those that change what a reader may do. Never soften them or suggest a way around them.
 - Write 5 to 9 paragraphs of 2 to 4 sentences, fewer when the reports say little. Where the reports allow it, cover why it happened, who is affected, the benefits, the costs or risks, and what happens next. Word your own analysis as analysis, with words such as "could" or "may", and keep it to what follows from the reports. Give a short heading to at most 4 paragraphs and null to the rest. In sourceIds, list the reports that support each paragraph.
 - headline: plain and specific, under 90 characters, no clickbait. standfirst: one sentence.
 - emailSummary: two plain sentences for the daily email that make sense without the article.
