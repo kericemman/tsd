@@ -19,6 +19,9 @@ export type EmailSubscriber = {
   suppressionReason?: string;
   verificationTokenHash?: string;
   verificationExpiresAt?: Date;
+  /** Set while a confirmation email still has to go out. */
+  confirmationDueAt?: string;
+  confirmationAttempts?: number;
   updatedAt: string;
 };
 type EmailDelivery = {
@@ -55,6 +58,7 @@ export function ensureEmailIndexes(): Promise<void> {
         c.subscribers.createIndex({ email: 1 }, { unique: true }),
         c.subscribers.createIndex({ verificationTokenHash: 1 }, { sparse: true }),
         c.subscribers.createIndex({ status: 1, frequency: 1 }),
+        c.subscribers.createIndex({ confirmationDueAt: 1 }, { sparse: true }),
         c.deliveries.createIndex({ idempotencyKey: 1 }, { unique: true }),
         c.deliveries.createIndex({ providerMessageId: 1 }, { sparse: true }),
         c.webhooks.createIndex({ eventId: 1 }, { unique: true }),
@@ -66,15 +70,31 @@ export function ensureEmailIndexes(): Promise<void> {
   return indexesPromise;
 }
 
+const confirmationLink = () => {
+  const token = randomBytes(32).toString("base64url");
+  return {
+    token,
+    fields: {
+      verificationTokenHash: tokenDigest(token),
+      verificationExpiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+    },
+  };
+};
+
+/**
+ * Saves a signup as unconfirmed. The worker sends its confirmation from `dueAt` on, unless
+ * confirmationSent was called first.
+ */
 export async function requestEmailSubscription(
   rawEmail: string,
+  dueAt = new Date(),
 ): Promise<{ token?: string; subscriberId?: string }> {
   await ensureEmailIndexes();
   const email = emailSchema.parse(rawEmail);
   const c = await collections();
   const existing = await c.subscribers.findOne({ email });
   if (existing?.status === "active" || existing?.status === "suppressed") return {};
-  const token = randomBytes(32).toString("base64url");
+  const { token, fields } = confirmationLink();
   const now = new Date().toISOString();
   const id = existing?.id ?? randomUUID();
   await c.subscribers.updateOne(
@@ -87,13 +107,61 @@ export async function requestEmailSubscription(
         frequency: "daily",
         consentAt: now,
         updatedAt: now,
-        verificationTokenHash: tokenDigest(token),
-        verificationExpiresAt: new Date(Date.now() + 24 * 60 * 60_000),
+        ...fields,
+        confirmationDueAt: dueAt.toISOString(),
+        confirmationAttempts: 0,
       },
     },
     { upsert: true },
   );
   return { token, subscriberId: id };
+}
+
+const maxConfirmationAttempts = 30;
+
+/** Takes the next signup whose confirmation is due, with a fresh link. Retries wait longer each time. */
+export async function claimConfirmation(
+  now: Date,
+): Promise<{ id: string; email: string; token: string } | null> {
+  const c = await collections();
+  const next = await c.subscribers.findOne(
+    {
+      status: "pending",
+      confirmationDueAt: { $lte: now.toISOString() },
+      confirmationAttempts: { $lt: maxConfirmationAttempts },
+    },
+    { sort: { confirmationDueAt: 1 } },
+  );
+  if (!next) return null;
+  const attempts = next.confirmationAttempts ?? 0;
+  const { token, fields } = confirmationLink();
+  const claimed = await c.subscribers.updateOne(
+    { id: next.id, status: "pending", confirmationDueAt: next.confirmationDueAt },
+    {
+      $set: {
+        ...fields,
+        confirmationAttempts: attempts + 1,
+        confirmationDueAt: new Date(
+          now.getTime() + Math.min(24, 2 ** attempts) * 60 * 60_000,
+        ).toISOString(),
+      },
+    },
+  );
+  return claimed.modifiedCount ? { id: next.id, email: next.email, token } : null;
+}
+
+export async function confirmationSent(id: string): Promise<void> {
+  await (
+    await collections()
+  ).subscribers.updateOne({ id }, { $unset: { confirmationDueAt: "", confirmationAttempts: "" } });
+}
+
+/** Signups saved while no confirmation email could be sent. */
+export async function countWaitingSignups(): Promise<number> {
+  return (await collections()).subscribers.countDocuments({
+    status: "pending",
+    confirmationDueAt: { $exists: true },
+  });
 }
 
 export async function confirmEmailSubscription(token: string): Promise<EmailSubscriber | null> {
@@ -108,7 +176,12 @@ export async function confirmEmailSubscription(token: string): Promise<EmailSubs
     },
     {
       $set: { status: "active", confirmedAt: now, updatedAt: now },
-      $unset: { verificationTokenHash: "", verificationExpiresAt: "" },
+      $unset: {
+        verificationTokenHash: "",
+        verificationExpiresAt: "",
+        confirmationDueAt: "",
+        confirmationAttempts: "",
+      },
     },
     { returnDocument: "after" },
   );

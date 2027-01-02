@@ -24,6 +24,7 @@ import {
 } from "@/modules/automation/schedule";
 import { runDailyStories } from "@/modules/daily/pipeline";
 import { sendDailyEmail } from "@/modules/daily/newsletter";
+import { sendWaitingConfirmations } from "@/modules/email/messages";
 import { notifyOwnerOfReadyStories } from "@/modules/automation/owner-delivery";
 
 async function main(): Promise<void> {
@@ -231,6 +232,7 @@ async function main(): Promise<void> {
   const dailyTimers = [
     every("daily-stories", () => runDailyStories()),
     every("daily-email", () => sendDailyEmail()),
+    every("email-confirmations", () => sendWaitingConfirmations()),
   ];
   worker.on("failed", (job, error) => {
     process.stderr.write(

@@ -279,6 +279,32 @@ async function main() {
     "it stops at the chosen number and keeps the rest for later",
   );
 
+  const { sendWaitingConfirmations } = await import("../src/modules/email/messages");
+  await db.collection("emailSubscribers").deleteMany({});
+  for (const name of ["early", "later"])
+    await email.requestEmailSubscription(`${name}@example.com`);
+  assert.equal(await email.countWaitingSignups(), 2);
+  assert.equal(await email.countActiveSubscribers(), 0, "saved signups are not confirmed");
+  const confirmations: { to: string; html: string }[] = [];
+  let broken = true;
+  const confirmProvider = () => ({
+    send: async (message: { to: string; html: string }) => {
+      if (broken) throw new Error("refused");
+      confirmations.push(message);
+      return { providerMessageId: message.to };
+    },
+  });
+  const soon = new Date(Date.now() + 1000);
+  assert.equal(await sendWaitingConfirmations(soon, confirmProvider, 0), 0);
+  broken = false;
+  assert.equal(await sendWaitingConfirmations(soon, confirmProvider, 0), 0, "a retry waits");
+  const nextTry = new Date(soon.getTime() + 2 * 3_600_000);
+  assert.equal(await sendWaitingConfirmations(nextTry, confirmProvider, 0), 2);
+  assert.equal(await sendWaitingConfirmations(nextTry, confirmProvider, 0), 0, "only one each");
+  assert.equal(await email.countWaitingSignups(), 0);
+  const link = /token=([^"]+)"/.exec(confirmations[0].html)![1];
+  assert.equal((await email.confirmEmailSubscription(link))?.status, "active");
+
   await store.reserveDailyBudget(100 - (await store.dailySpend()));
   await assert.rejects(store.reserveDailyBudget(1), /DAILY_BUDGET_USED/);
   console.log("Daily flow verified.");

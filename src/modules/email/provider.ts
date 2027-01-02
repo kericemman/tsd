@@ -34,6 +34,15 @@ export class ResendEmailProvider implements EmailProvider {
   }
 }
 
+/** Whether emails can be sent. Signup works without it and keeps the addresses for later. */
+export function emailReady(): boolean {
+  return Boolean(
+    process.env.RESEND_API_KEY &&
+    process.env.RESEND_FROM_EMAIL &&
+    (process.env.EMAIL_TOKEN_SECRET?.length ?? 0) >= 32,
+  );
+}
+
 export function emailProvider(): ResendEmailProvider {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.RESEND_FROM_EMAIL;

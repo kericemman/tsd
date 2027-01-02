@@ -26,6 +26,7 @@ type Setup = {
   feeds: number;
   spentCents: number;
   subscribers: number;
+  waitingSignups: number;
   aiReady: boolean;
   emailReady: boolean;
   signupOpen: boolean;
@@ -233,8 +234,12 @@ export function DailyDesk({
     !setup.siteLive &&
       "The website is not live yet, so stories can be read here but not published.",
     !setup.emailReady &&
-      "Email sending is not set up (RESEND_API_KEY, RESEND_FROM_EMAIL and EMAIL_TOKEN_SECRET).",
-    setup.emailReady && !setup.signupOpen && "Email signup is closed (EMAIL_SIGNUP_OPEN).",
+      `Email sending is not set up (RESEND_API_KEY, RESEND_FROM_EMAIL and EMAIL_TOKEN_SECRET).${
+        setup.waitingSignups
+          ? ` ${setup.waitingSignups} ${setup.waitingSignups === 1 ? "person has" : "people have"} signed up and will get a confirmation email once it is.`
+          : ""
+      }`,
+    !setup.signupOpen && "Email signup is closed (EMAIL_SIGNUP_OPEN).",
     !setup.picturesReady &&
       "Picture storage is not set up (the R2 settings), so stories have no cover pictures.",
   ].filter((need): need is string => Boolean(need));

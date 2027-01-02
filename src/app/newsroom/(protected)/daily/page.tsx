@@ -9,7 +9,8 @@ import {
   getDailySettings,
   listDailyRuns,
 } from "@/modules/daily/store";
-import { countActiveSubscribers } from "@/modules/email/store";
+import { emailReady } from "@/modules/email/provider";
+import { countActiveSubscribers, countWaitingSignups } from "@/modules/email/store";
 import { currentStaff } from "@/modules/newsroom/auth";
 import { getNewsroomStory } from "@/modules/newsroom/store";
 import { toPublishedArticle } from "@/modules/newsroom/story";
@@ -22,12 +23,13 @@ export default async function DailyPage() {
   const actor = await currentStaff();
   if (!actor?.active) redirect("/newsroom/sign-in");
   if (actor.role !== "super_admin") redirect("/newsroom");
-  const [settings, runs, feeds, spent, subscribers] = await Promise.all([
+  const [settings, runs, feeds, spent, subscribers, waitingSignups] = await Promise.all([
     getDailySettings(),
     listDailyRuns(1),
     activeFeedCount(),
     dailySpend(),
     countActiveSubscribers(),
+    countWaitingSignups(),
   ]);
   const run = runs[0] ?? null;
   const today = nairobiClock(new Date()).day;
@@ -96,12 +98,9 @@ export default async function DailyPage() {
           feeds,
           spentCents: spent,
           subscribers,
+          waitingSignups,
           aiReady: Boolean(process.env.OPENAI_API_KEY),
-          emailReady: Boolean(
-            process.env.RESEND_API_KEY &&
-            process.env.RESEND_FROM_EMAIL &&
-            (process.env.EMAIL_TOKEN_SECRET?.length ?? 0) >= 32,
-          ),
+          emailReady: emailReady(),
           signupOpen: process.env.EMAIL_SIGNUP_OPEN === "true",
           picturesReady: pictureStorageReady(),
           siteLive: process.env.PUBLICATION_LIVE === "true",

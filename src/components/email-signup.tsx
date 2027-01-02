@@ -1,3 +1,5 @@
+import { emailReady } from "@/modules/email/provider";
+
 /** The daily email form. Until signup opens it only says that the email is coming. */
 export function EmailSignup({ compact = false }: { compact?: boolean }) {
   const open = process.env.EMAIL_SIGNUP_OPEN === "true";
@@ -21,8 +23,8 @@ export function EmailSignup({ compact = false }: { compact?: boolean }) {
           <label>
             <input name="consent" type="checkbox" value="yes" required />
             <span>
-              I agree to receive the free Tech Stories Daily email each day. I can unsubscribe at
-              any time.
+              Save my address and send me the free Tech Stories Daily email each day. Every email
+              has an unsubscribe link.
             </span>
           </label>
           <input
@@ -32,7 +34,11 @@ export function EmailSignup({ compact = false }: { compact?: boolean }) {
             aria-hidden="true"
             style={{ position: "absolute", left: "-9999px" }}
           />
-          <p>Check your inbox to confirm your subscription.</p>
+          <p>
+            {emailReady()
+              ? "We will email you a link to confirm."
+              : "The daily email has not started yet. We will send you a link to confirm when it does."}
+          </p>
         </form>
       ) : (
         <p className="email-signup-soon">Opening soon</p>

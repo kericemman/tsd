@@ -1,5 +1,13 @@
-import { emailProvider } from "@/modules/email/provider";
-import { deliveryFinished, deliveryStarted, unsubscribeToken } from "@/modules/email/store";
+import { setTimeout as wait } from "node:timers/promises";
+import { emailProvider, emailReady } from "@/modules/email/provider";
+import {
+  claimConfirmation,
+  confirmationSent,
+  deliveryFinished,
+  deliveryStarted,
+  unsubscribeToken,
+} from "@/modules/email/store";
+import type { EmailProvider } from "@/modules/providers/contracts";
 import { appUrl } from "@/lib/public-urls";
 
 function siteUrl(path: string): string {
@@ -13,10 +21,11 @@ async function send(
   subject: string,
   html: string,
   key: string,
+  provider: () => EmailProvider = emailProvider,
 ) {
   await deliveryStarted(id, kind, key);
   try {
-    const result = await emailProvider().send({ to, subject, html, idempotencyKey: key });
+    const result = await provider().send({ to, subject, html, idempotencyKey: key });
     await deliveryFinished(key, result.providerMessageId);
   } catch (error) {
     await deliveryFinished(
@@ -28,7 +37,12 @@ async function send(
   }
 }
 
-export async function sendConfirmation(id: string, to: string, token: string) {
+export async function sendConfirmation(
+  id: string,
+  to: string,
+  token: string,
+  provider?: () => EmailProvider,
+) {
   const link = siteUrl(`/email/confirm?token=${encodeURIComponent(token)}`);
   await send(
     id,
@@ -37,7 +51,34 @@ export async function sendConfirmation(id: string, to: string, token: string) {
     "Confirm your Tech Stories Daily email subscription",
     `<p>Confirm your request to receive the free Tech Stories Daily email briefing.</p><p><a href="${link}">Confirm subscription</a></p><p>This link expires in 24 hours. If you did not request this, ignore this message.</p>`,
     `confirm:${id}:${token.slice(0, 16)}`,
+    provider,
   );
+  await confirmationSent(id);
+}
+
+/** Sends the confirmations of people who signed up while email was not working. */
+export async function sendWaitingConfirmations(
+  now = new Date(),
+  provider?: () => EmailProvider,
+  pause = 150,
+): Promise<number> {
+  if (!provider && !emailReady()) return 0;
+  let sent = 0;
+  let failedInARow = 0;
+  // A few failures in a row mean the provider refuses everyone, so the rest wait for a later round.
+  for (let index = 0; index < 50 && failedInARow < 3; index += 1) {
+    const signup = await claimConfirmation(now);
+    if (!signup) break;
+    try {
+      await sendConfirmation(signup.id, signup.email, signup.token, provider);
+      sent += 1;
+      failedInARow = 0;
+    } catch {
+      failedInARow += 1;
+    }
+    await wait(pause);
+  }
+  return sent;
 }
 
 export async function sendWelcome(id: string, to: string) {

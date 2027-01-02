@@ -20,6 +20,8 @@ The short route from trending news to a published story and a daily email. The o
 
 `OPENAI_API_KEY` and a running worker (`npm run worker:start`, which needs Redis) are required. Covers need the `R2_*` settings. Email needs `RESEND_API_KEY`, `RESEND_FROM_EMAIL` and `EMAIL_TOKEN_SECRET` (32 characters or more). Publishing needs `PUBLICATION_LIVE=true`, and signup needs `EMAIL_SIGNUP_OPEN=true`.
 
+Signup also works before email is set up. Addresses are saved as unconfirmed, and the Today page shows how many are waiting. Once the email settings are filled in, the worker sends each person a confirmation link. Nobody gets the daily email before confirming.
+
 ## WhatsApp later
 
 `buildDigest` in `src/modules/daily/newsletter.ts` returns the day's stories without any email formatting. A WhatChimp sender can use the same digest and its own delivery records.
