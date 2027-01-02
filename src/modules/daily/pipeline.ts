@@ -18,6 +18,7 @@ import {
   assertDailyEnabled,
   claimDailyRun,
   claimOwnerNotice,
+  dropWaitingItems,
   finishDailyRun,
   getDailyRun,
   getDailySettings,
@@ -326,10 +327,7 @@ export async function runDailyStories(
       return "done";
     }
     // Stories that were not needed today stay available for tomorrow.
-    await setDailyItems(
-      run.id,
-      finished!.items.filter((item) => item.status !== "waiting"),
-    );
+    await dropWaitingItems(run.id);
     await finishDailyRun(run.id, {
       status: "ready",
       readyAt: new Date().toISOString(),

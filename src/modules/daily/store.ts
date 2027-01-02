@@ -231,6 +231,15 @@ export async function setDailyItems(runId: string, items: DailyItem[]): Promise<
   await runs.updateOne({ id: runId }, { $set: { items, updatedAt: new Date().toISOString() } });
 }
 
+/** Removes only the unused stories, so an approval made at the same moment is kept. */
+export async function dropWaitingItems(runId: string): Promise<void> {
+  const { runs } = await collections();
+  await runs.updateOne(
+    { id: runId },
+    { $pull: { items: { status: "waiting" } }, $set: { updatedAt: new Date().toISOString() } },
+  );
+}
+
 /** Adds stories to today's page without touching the ones already there. */
 export async function addDailyItems(now: Date, items: DailyItem[]): Promise<DailyRun> {
   await ensureIndexes();
