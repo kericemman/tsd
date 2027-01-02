@@ -116,14 +116,14 @@ No words, letters, numbers, logos, brand marks, flags, screenshots or recognisab
   });
   await input.recordUsage(image.outputTokens);
   const alt = `Illustration: ${input.idea}`.slice(0, 500);
-  const credit = `AI-generated illustration · ${brand.name}`;
+  const credit = `Illustration · ${brand.name}`;
   const creator = `${brand.name} AI illustration`;
   const licence = `Generated for ${brand.name}`;
   const asset = await savePicture(image.bytes, "covers", {
     uploadedBy: input.actorId,
     storyId: input.storyId,
     alt,
-    caption: "AI-generated illustration",
+    caption: "Illustration",
     credit,
     creator,
     copyrightOwner: brand.name,
@@ -140,7 +140,7 @@ No words, letters, numbers, logos, brand marks, flags, screenshots or recognisab
     alt,
     width: asset.width!,
     height: asset.height!,
-    caption: "AI-generated illustration",
+    caption: "Illustration",
     credit,
     rightsStatus: "approved",
     originUrl: publicSiteUrl(),

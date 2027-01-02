@@ -490,7 +490,7 @@ export async function runVisualGeneration(
             uploadedBy: actorId,
             creator: "Tech Stories Daily AI-assisted visual workflow",
             copyrightOwner: "Tech Stories Daily",
-            credit: "AI-generated conceptual illustration · Tech Stories Daily",
+            credit: "Illustration · Tech Stories Daily",
             licence: "Original TSD-generated conceptual illustration",
             alt: `Conceptual illustration: ${pending.concept ?? "technology reporting"}`.slice(
               0,

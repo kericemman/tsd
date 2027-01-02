@@ -695,6 +695,11 @@ body {
   text-decoration: none;
   cursor: pointer;
 }
+.share-story a {
+  width: 44px;
+  justify-content: center;
+  padding: 0;
+}
 .share-story button:hover,
 .share-story a:hover {
   border-color: var(--color-ink);

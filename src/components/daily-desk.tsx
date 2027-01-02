@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { DailyItem, DailyRun, DailySettings } from "@/modules/daily/contracts";
+import { pictureLine } from "@/modules/publication/presentation";
 import type { ArticleBlock, PublicSource } from "@/modules/publication/repository";
 
 export type DailyStoryView = DailyItem & {
@@ -113,9 +114,7 @@ function plain(block: ArticleBlock): React.ReactNode {
             height={block.height}
             unoptimized
           />
-          <figcaption>
-            {block.caption} · {block.credit}
-          </figcaption>
+          <figcaption>{pictureLine(block.caption, block.credit)}</figcaption>
         </figure>
       );
   }

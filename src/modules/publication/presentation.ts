@@ -69,3 +69,20 @@ export function wasUpdatedLater(publishedAt: string, updatedAt?: string): update
     formatLongDate(updatedAt) !== formatLongDate(publishedAt),
   );
 }
+
+/**
+ * The line under a picture. The newsroom keeps its own record of which pictures are AI-made;
+ * readers see "Illustration", so drawn art is never mistaken for a photo of the event.
+ */
+export function pictureLine(caption = "", credit = ""): string {
+  const [text, source] = [caption, credit].map((value) =>
+    value
+      .trim()
+      .replace(
+        /^AI[- ]generated (?:conceptual )?(?:illustration|image|picture|art)(?=\s*(?:·|$))/i,
+        "Illustration",
+      ),
+  );
+  if (!text || source.startsWith(text)) return source;
+  return source ? `${text} · ${source}` : text;
+}

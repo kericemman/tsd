@@ -14,6 +14,7 @@ import {
   categoryLabel,
   formatLongDate,
   formatStoryMoment,
+  pictureLine,
   storyTypeLabel,
   wasUpdatedLater,
 } from "@/modules/publication/presentation";
@@ -149,9 +150,7 @@ function ArticleContentBlock({ block, sources }: { block: ArticleBlock; sources:
             unoptimized
             sizes="(max-width: 800px) 100vw, 760px"
           />
-          <figcaption>
-            {block.caption} · {block.credit}
-          </figcaption>
+          <figcaption>{pictureLine(block.caption, block.credit)}</figcaption>
         </figure>
       );
   }
@@ -231,11 +230,8 @@ export function ArticleView({
                 unoptimized
                 sizes="(max-width: 900px) 100vw, 620px"
               />
-              {article.hero.caption && (
-                <figcaption>
-                  {article.hero.caption}
-                  {article.hero.credit && ` · ${article.hero.credit}`}
-                </figcaption>
+              {(article.hero.caption || article.hero.credit) && (
+                <figcaption>{pictureLine(article.hero.caption, article.hero.credit)}</figcaption>
               )}
             </figure>
           )}
