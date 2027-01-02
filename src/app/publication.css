@@ -510,42 +510,6 @@ body {
 }
 
 /* Email signup, shown only while signup is open */
-.email-signup {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 1.5rem 3rem;
-  align-items: start;
-  margin-bottom: 3rem;
-  padding: 2.25rem;
-  background: var(--color-ink);
-  color: #fff;
-}
-.email-signup h2 {
-  margin: 0 0 0.5rem;
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 3.2vw, 2.625rem);
-  font-weight: 400;
-  line-height: 1.05;
-}
-.email-signup p {
-  margin: 0;
-  color: #ccd3d8;
-  line-height: 1.5;
-}
-.email-signup form {
-  display: grid;
-  gap: 0.75rem;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-.email-signup form > div {
-  display: flex;
-  gap: 0.5rem;
-}
-.email-signup form > label:first-child {
-  font-weight: 600;
-}
-.email-signup input[type="email"],
 .search-form input {
   flex: 1;
   min-width: 0;
@@ -557,18 +521,6 @@ body {
   color: var(--color-ink);
   font-size: 1rem;
 }
-.email-signup label:has(input[type="checkbox"]) {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-}
-.email-signup input[type="checkbox"] {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin-top: 0.2rem;
-}
-.email-signup button,
 .search-form button,
 .page-actions button {
   min-height: 48px;
@@ -579,13 +531,6 @@ body {
   color: #fff;
   font-weight: 700;
   cursor: pointer;
-}
-.email-signup button {
-  background: var(--color-signal);
-  color: var(--color-ink);
-}
-.email-signup button:hover {
-  background: #ff805d;
 }
 .search-form button:hover,
 .page-actions button:hover {
@@ -1046,26 +991,6 @@ body {
 .article-side li a[aria-current] {
   color: var(--color-signal-dark);
 }
-.email-signup-compact {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
-  margin: 0;
-  padding: 1.5rem;
-}
-.email-signup-compact h2 {
-  font-size: 1.875rem;
-}
-.email-signup-compact form > div {
-  flex-wrap: wrap;
-}
-.email-signup-compact form input[type="email"],
-.email-signup-compact form button {
-  flex: 1 0 100%;
-}
-.email-signup .email-signup-soon {
-  color: var(--color-signal);
-  font-weight: 700;
-}
 .related-stories {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1290,8 +1215,7 @@ body {
   .home-feature,
   .home-feature:not(:has(.story-rows)),
   .lead-story-wide,
-  .story-boxes,
-  .email-signup {
+  .story-boxes {
     grid-template-columns: minmax(0, 1fr);
   }
   .home-front {
@@ -1382,10 +1306,6 @@ body {
   }
   .story-boxes {
     gap: 0.75rem;
-  }
-  .email-signup {
-    width: 100%;
-    padding: 1.75rem 1rem;
   }
   .footer-intro,
   .footer-top nav:nth-of-type(1) {

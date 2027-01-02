@@ -21,6 +21,9 @@ const sectionOrder = [
   "cybersecurity",
   "products",
   "developers",
+  "fintech",
+  "telecoms",
+  "policy",
   "explainers",
   "opportunities",
 ];

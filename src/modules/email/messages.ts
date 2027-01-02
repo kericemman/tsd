@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import { emailProvider, emailReady } from "@/modules/email/provider";
 import {
@@ -5,6 +6,7 @@ import {
   confirmationSent,
   deliveryFinished,
   deliveryStarted,
+  preferencesToken,
   unsubscribeToken,
 } from "@/modules/email/store";
 import type { EmailProvider } from "@/modules/providers/contracts";
@@ -17,7 +19,7 @@ function siteUrl(path: string): string {
 async function send(
   id: string,
   to: string,
-  kind: "confirmation" | "welcome",
+  kind: "confirmation" | "welcome" | "preferences",
   subject: string,
   html: string,
   key: string,
@@ -56,6 +58,23 @@ export async function sendConfirmation(
   await confirmationSent(id);
 }
 
+const preferencesLink = (id: string) =>
+  siteUrl(`/email/preferences?token=${encodeURIComponent(preferencesToken(id))}`);
+
+/** For someone who signs up again. Only the owner of the address can open the link. */
+export async function sendPreferencesLink(id: string, to: string, provider?: () => EmailProvider) {
+  await send(
+    id,
+    to,
+    "preferences",
+    "Update your Tech Stories Daily newsletter",
+    `<p>You already receive the free Tech Stories Daily newsletter.</p><p><a href="${preferencesLink(id)}">Choose what you receive</a></p><p>If you did not ask for this, ignore this message. Nothing has changed.</p>`,
+    `preferences:${id}:${randomUUID()}`,
+    provider,
+  );
+  await confirmationSent(id);
+}
+
 /** Sends the confirmations of people who signed up while email was not working. */
 export async function sendWaitingConfirmations(
   now = new Date(),
@@ -70,7 +89,8 @@ export async function sendWaitingConfirmations(
     const signup = await claimConfirmation(now);
     if (!signup) break;
     try {
-      await sendConfirmation(signup.id, signup.email, signup.token, provider);
+      if (signup.token) await sendConfirmation(signup.id, signup.email, signup.token, provider);
+      else await sendPreferencesLink(signup.id, signup.email, provider);
       sent += 1;
       failedInARow = 0;
     } catch {
@@ -88,7 +108,7 @@ export async function sendWelcome(id: string, to: string) {
     to,
     "welcome",
     "Welcome to Tech Stories Daily",
-    `<p>Your free Tech Stories Daily email subscription is confirmed.</p><p>You can <a href="${link}">unsubscribe at any time</a>.</p>`,
+    `<p>Your free Tech Stories Daily email subscription is confirmed.</p><p>You can <a href="${preferencesLink(id)}">change what you receive</a> or <a href="${link}">unsubscribe</a> at any time.</p>`,
     `welcome:${id}`,
   );
 }

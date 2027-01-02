@@ -1,8 +1,17 @@
+import Link from "next/link";
+import { EmailPage } from "@/components/email-page";
+
+export const metadata = { title: "You are subscribed", robots: { index: false, follow: false } };
+
 export default function ConfirmedPage() {
   return (
-    <main className="site-shell">
-      <h1>Subscription confirmed</h1>
-      <p>Thank you. You are subscribed to the free Tech Stories Daily email briefing.</p>
-    </main>
+    <EmailPage title="You are subscribed">
+      <p>Every email has a link to change what you receive or to unsubscribe.</p>
+      <p>
+        <Link className="see-all" href="/latest">
+          Read the latest stories
+        </Link>
+      </p>
+    </EmailPage>
   );
 }

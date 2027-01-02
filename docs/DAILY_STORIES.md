@@ -22,6 +22,13 @@ The short route from trending news to a published story and a daily email. The o
 
 Signup also works before email is set up. Addresses are saved as unconfirmed, and the Today page shows how many are waiting. Once the email settings are filled in, the worker sends each person a confirmation link. Nobody gets the daily email before confirming.
 
+### Reader preferences
+
+Readers choose topics, places and newsletters when they sign up. The lists and the matching rule are in `src/modules/email/preferences.ts`, and the choices are saved on the `emailSubscribers` record. Each reader's daily email holds only the stories that match, and a reader with no match that day gets no email. These are free newsletter settings and have nothing to do with Premium access.
+
+- Only "Daily technology briefing" and "Technology opportunities" are offered. Nothing sends a weekly roundup or breaking news yet, so add those choices together with their senders.
+- An address has one record. A new signup replaces the choices of an unconfirmed one. A confirmed subscriber who signs up again keeps their settings and gets a private link by email to change them, because anyone can type someone else's address.
+
 ## WhatsApp later
 
 `buildDigest` in `src/modules/daily/newsletter.ts` returns the day's stories without any email formatting. A WhatChimp sender can use the same digest and its own delivery records.

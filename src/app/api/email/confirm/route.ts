@@ -11,6 +11,9 @@ export async function POST(request: Request) {
   const subscriber = await confirmEmailSubscription(token);
   if (!subscriber)
     return new Response("This confirmation link is invalid or expired", { status: 400 });
-  await sendWelcome(subscriber.id, subscriber.email);
+  // The subscription is confirmed even when the welcome email cannot be sent.
+  await sendWelcome(subscriber.id, subscriber.email).catch((error: unknown) =>
+    console.error("Welcome email failed", error instanceof Error ? error.message : ""),
+  );
   return localRedirect("/email/confirmed");
 }

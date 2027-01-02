@@ -259,18 +259,24 @@ test("the daily email escapes story text and always offers a way out", () => {
           headline: 'Chips & "AI" <b>',
           summary: "Plain words.",
           category: "AI",
+          section: "ai",
+          region: "global",
           url: "https://x.org/a",
         },
         {
           headline: "Second story",
           summary: "More words.",
           category: "Kenya",
+          section: "kenya",
+          region: "kenya",
           url: "https://x.org/b",
         },
       ],
     },
     "https://x.org/email/unsubscribe?token=t",
+    "https://x.org/email/preferences?token=p",
   );
+  assert.ok(email.html.includes("https://x.org/email/preferences?token=p"));
   assert.ok(email.html.includes("Chips &amp; &quot;AI&quot; &lt;b&gt;"));
   assert.ok(!email.html.includes("<b>"));
   assert.ok(email.html.includes("https://x.org/email/unsubscribe?token=t"));

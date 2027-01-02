@@ -1,3 +1,7 @@
+import { EmailPage } from "@/components/email-page";
+
+export const metadata = { title: "Confirm your email", robots: { index: false, follow: false } };
+
 export default async function ConfirmPage({
   searchParams,
 }: {
@@ -5,13 +9,12 @@ export default async function ConfirmPage({
 }) {
   const { token } = await searchParams;
   return (
-    <main className="site-shell">
-      <h1>Confirm your email subscription</h1>
-      <p>Confirm your request to receive the free Tech Stories Daily email briefing.</p>
-      <form method="post" action="/api/email/confirm">
+    <EmailPage title="Confirm your email">
+      <p>Press the button to start receiving the free Tech Stories Daily newsletter.</p>
+      <form method="post" action="/api/email/confirm" className="email-page-form">
         <input type="hidden" name="token" value={token ?? ""} />
         <button type="submit">Confirm subscription</button>
       </form>
-    </main>
+    </EmailPage>
   );
 }

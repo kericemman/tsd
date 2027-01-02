@@ -33,6 +33,21 @@ export const categories = [
     description: "Security developments with verified, actionable context.",
   },
   {
+    slug: "fintech",
+    label: "Fintech",
+    description: "Mobile money, digital banking and payments, explained.",
+  },
+  {
+    slug: "telecoms",
+    label: "Telecoms",
+    description: "Mobile networks, internet access and the companies behind them.",
+  },
+  {
+    slug: "policy",
+    label: "Policy",
+    description: "Technology laws, regulation and what they change.",
+  },
+  {
     slug: "explainers",
     label: "Explainers",
     description: "Clear guides to enduring technology questions.",

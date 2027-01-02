@@ -191,6 +191,24 @@ async function main() {
     const { token } = await email.requestEmailSubscription(`${address}@example.com`);
     if (index < 3) await email.confirmEmailSubscription(token!);
   }
+  const choices = (topics: "ai" | "cybersecurity" | "all") => ({
+    name: "Jane Wanjiru",
+    topics: [topics],
+    regions: ["global" as const],
+    delivery: ["daily" as const],
+  });
+  const saved = () => db.collection("emailSubscribers").findOne({ email: "e@example.com" });
+  await email.requestEmailSubscription("e@example.com", choices("ai"));
+  const again = await email.requestEmailSubscription(" E@example.com", choices("cybersecurity"));
+  await email.confirmEmailSubscription(again.token!);
+  assert.equal(await db.collection("emailSubscribers").countDocuments({ email: /^e@/ }), 1);
+  assert.deepEqual((await saved())!.preferences.topics, ["cybersecurity"]);
+  // Anyone can type a subscriber's address, so that alone changes nothing.
+  const repeat = await email.requestEmailSubscription("e@example.com", choices("all"));
+  assert.deepEqual([repeat.existing, repeat.token], [true, undefined]);
+  assert.deepEqual((await saved())!.preferences.topics, ["cybersecurity"]);
+  const wrongLink = email.unsubscribeToken(repeat.subscriberId!);
+  assert.equal(await email.savePreferences(wrongLink, choices("all")), false);
   const request = async (items: typeof ready) =>
     Promise.all(
       items.map(async (item) => ({
@@ -285,6 +303,9 @@ async function main() {
     await email.requestEmailSubscription(`${name}@example.com`);
   assert.equal(await email.countWaitingSignups(), 2);
   assert.equal(await email.countActiveSubscribers(), 0, "saved signups are not confirmed");
+  const { token: active } = await email.requestEmailSubscription("f@example.com", choices("ai"));
+  await email.confirmEmailSubscription(active!);
+  const known = await email.requestEmailSubscription("f@example.com", choices("all"));
   const confirmations: { to: string; html: string }[] = [];
   let broken = true;
   const confirmProvider = () => ({
@@ -299,11 +320,21 @@ async function main() {
   broken = false;
   assert.equal(await sendWaitingConfirmations(soon, confirmProvider, 0), 0, "a retry waits");
   const nextTry = new Date(soon.getTime() + 2 * 3_600_000);
-  assert.equal(await sendWaitingConfirmations(nextTry, confirmProvider, 0), 2);
+  assert.equal(await sendWaitingConfirmations(nextTry, confirmProvider, 0), 3);
   assert.equal(await sendWaitingConfirmations(nextTry, confirmProvider, 0), 0, "only one each");
   assert.equal(await email.countWaitingSignups(), 0);
-  const link = /token=([^"]+)"/.exec(confirmations[0].html)![1];
+  const link = /token=([^"]+)"/.exec(
+    confirmations.find((item) => item.to !== "f@example.com")!.html,
+  )![1];
   assert.equal((await email.confirmEmailSubscription(link))?.status, "active");
+  const change = confirmations.find((item) => item.to === "f@example.com")!;
+  const own = decodeURIComponent(/preferences\?token=([^"]+)"/.exec(change.html)![1]);
+  assert.equal(own, email.preferencesToken(known.subscriberId!));
+  const subscriberF = (await email.subscriberForPreferences(own))!;
+  assert.equal(await email.savePreferences(own, subscriberF.requestedPreferences!), true);
+  const updated = (await email.subscriberForPreferences(own))!;
+  assert.deepEqual(updated.preferences?.topics, ["all"]);
+  assert.equal(updated.requestedPreferences, undefined);
 
   await store.reserveDailyBudget(100 - (await store.dailySpend()));
   await assert.rejects(store.reserveDailyBudget(1), /DAILY_BUDGET_USED/);

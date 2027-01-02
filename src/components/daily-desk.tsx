@@ -543,7 +543,7 @@ export function DailyDesk({
                     ? "Only approved stories are published. "
                     : ""}
                 {canSend
-                  ? `The email goes to ${setup.subscribers} ${setup.subscribers === 1 ? "reader" : "readers"}.`
+                  ? `The email goes to ${setup.subscribers} ${setup.subscribers === 1 ? "reader" : "readers"}. Each gets only the stories that match their choices.`
                   : run.email
                     ? "Today's email already went out, so these go on the website only."
                     : "No email is sent yet."}

@@ -2,17 +2,19 @@ import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import mongoose from "mongoose";
 import { z } from "zod";
 import { connectMongoDB } from "@/lib/mongodb";
+import type { EmailPreferences, SignupInput } from "@/modules/email/preferences";
 import { tokenDigest } from "@/modules/newsroom/security";
 
-export const emailSchema = z
-  .email()
-  .max(254)
-  .transform((value) => value.toLowerCase().trim());
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export type EmailSubscriber = {
   id: string;
   email: string;
   status: "pending" | "active" | "unsubscribed" | "suppressed";
   frequency: "weekly" | "daily" | "off";
+  name?: string;
+  preferences?: EmailPreferences;
+  /** Choices an active subscriber sent from a signup form, used only after opening their own link. */
+  requestedPreferences?: EmailPreferences;
   consentAt: string;
   confirmedAt?: string;
   unsubscribedAt?: string;
@@ -28,7 +30,7 @@ type EmailDelivery = {
   id: string;
   subscriberId: string;
   providerMessageId?: string;
-  kind: "confirmation" | "welcome" | "newsletter";
+  kind: "confirmation" | "welcome" | "newsletter" | "preferences";
   status: "queued" | "sent" | "delivered" | "bounced" | "complained" | "failed";
   idempotencyKey: string;
   createdAt: string;
@@ -82,18 +84,39 @@ const confirmationLink = () => {
 };
 
 /**
- * Saves a signup as unconfirmed. The worker sends its confirmation from `dueAt` on, unless
- * confirmationSent was called first.
+ * Saves a signup as unconfirmed. Someone who already subscribes keeps their settings, because
+ * anyone can type their address; they get a private link to change them instead. The worker sends
+ * the email from `dueAt` on, unless confirmationSent was called first.
  */
 export async function requestEmailSubscription(
   rawEmail: string,
+  details?: Pick<SignupInput, "name" | "topics" | "regions" | "delivery">,
   dueAt = new Date(),
-): Promise<{ token?: string; subscriberId?: string }> {
+): Promise<{ token?: string; subscriberId?: string; existing?: true }> {
   await ensureEmailIndexes();
   const email = emailSchema.parse(rawEmail);
   const c = await collections();
   const existing = await c.subscribers.findOne({ email });
-  if (existing?.status === "active" || existing?.status === "suppressed") return {};
+  if (existing?.status === "suppressed") return {};
+  const preferences = details && {
+    topics: details.topics,
+    regions: details.regions,
+    delivery: details.delivery,
+  };
+  if (existing?.status === "active") {
+    if (!preferences) return {};
+    await c.subscribers.updateOne(
+      { id: existing.id, status: "active" },
+      {
+        $set: {
+          requestedPreferences: preferences,
+          confirmationDueAt: dueAt.toISOString(),
+          confirmationAttempts: 0,
+        },
+      },
+    );
+    return { subscriberId: existing.id, existing: true };
+  }
   const { token, fields } = confirmationLink();
   const now = new Date().toISOString();
   const id = existing?.id ?? randomUUID();
@@ -103,6 +126,7 @@ export async function requestEmailSubscription(
       $set: {
         id,
         email,
+        ...(details && { name: details.name, preferences }),
         status: "pending",
         frequency: "daily",
         consentAt: now,
@@ -119,14 +143,14 @@ export async function requestEmailSubscription(
 
 const maxConfirmationAttempts = 30;
 
-/** Takes the next signup whose confirmation is due, with a fresh link. Retries wait longer each time. */
+/** Takes the next signup whose email is due. Retries wait longer each time. */
 export async function claimConfirmation(
   now: Date,
-): Promise<{ id: string; email: string; token: string } | null> {
+): Promise<{ id: string; email: string; token?: string } | null> {
   const c = await collections();
   const next = await c.subscribers.findOne(
     {
-      status: "pending",
+      status: { $in: ["pending", "active"] },
       confirmationDueAt: { $lte: now.toISOString() },
       confirmationAttempts: { $lt: maxConfirmationAttempts },
     },
@@ -134,12 +158,12 @@ export async function claimConfirmation(
   );
   if (!next) return null;
   const attempts = next.confirmationAttempts ?? 0;
-  const { token, fields } = confirmationLink();
+  const link = next.status === "pending" ? confirmationLink() : undefined;
   const claimed = await c.subscribers.updateOne(
-    { id: next.id, status: "pending", confirmationDueAt: next.confirmationDueAt },
+    { id: next.id, status: next.status, confirmationDueAt: next.confirmationDueAt },
     {
       $set: {
-        ...fields,
+        ...link?.fields,
         confirmationAttempts: attempts + 1,
         confirmationDueAt: new Date(
           now.getTime() + Math.min(24, 2 ** attempts) * 60 * 60_000,
@@ -147,7 +171,7 @@ export async function claimConfirmation(
       },
     },
   );
-  return claimed.modifiedCount ? { id: next.id, email: next.email, token } : null;
+  return claimed.modifiedCount ? { id: next.id, email: next.email, token: link?.token } : null;
 }
 
 export async function confirmationSent(id: string): Promise<void> {
@@ -187,23 +211,51 @@ export async function confirmEmailSubscription(token: string): Promise<EmailSubs
   );
 }
 
-function unsubscribeMac(id: string): Buffer {
+type LinkPurpose = "unsubscribe" | "preferences";
+function linkMac(purpose: LinkPurpose, id: string): Buffer {
   const secret = process.env.EMAIL_TOKEN_SECRET;
   if (!secret || secret.length < 32)
     throw new Error("EMAIL_TOKEN_SECRET must be configured with at least 32 characters");
-  return createHmac("sha256", secret).update(`unsubscribe:${id}`).digest();
+  return createHmac("sha256", secret).update(`${purpose}:${id}`).digest();
 }
 
-export function unsubscribeToken(id: string): string {
-  return `${id}.${unsubscribeMac(id).toString("base64url")}`;
-}
+const linkToken = (purpose: LinkPurpose, id: string) =>
+  `${id}.${linkMac(purpose, id).toString("base64url")}`;
+/** Signed links for one subscriber. A link for one purpose does not work for the other. */
+export const unsubscribeToken = (id: string) => linkToken("unsubscribe", id);
+export const preferencesToken = (id: string) => linkToken("preferences", id);
 
-export function unsubscribeId(token: string): string | null {
+function linkId(purpose: LinkPurpose, token: string): string | null {
   const [id, digest] = token.split(".");
   if (!z.uuid().safeParse(id).success || !digest) return null;
   const supplied = Buffer.from(digest, "base64url");
-  const expected = unsubscribeMac(id);
+  const expected = linkMac(purpose, id);
   return supplied.length === expected.length && timingSafeEqual(supplied, expected) ? id : null;
+}
+
+export const unsubscribeId = (token: string) => linkId("unsubscribe", token);
+
+/** The active subscriber a private preferences link belongs to. */
+export async function subscriberForPreferences(token: string): Promise<EmailSubscriber | null> {
+  const id = linkId("preferences", token);
+  return id ? (await collections()).subscribers.findOne({ id, status: "active" }) : null;
+}
+
+export async function savePreferences(
+  token: string,
+  preferences: EmailPreferences,
+): Promise<boolean> {
+  const id = linkId("preferences", token);
+  if (!id) return false;
+  const c = await collections();
+  const result = await c.subscribers.updateOne(
+    { id, status: "active" },
+    {
+      $set: { preferences, updatedAt: new Date().toISOString() },
+      $unset: { requestedPreferences: "", confirmationDueAt: "", confirmationAttempts: "" },
+    },
+  );
+  return result.matchedCount === 1;
 }
 
 export async function unsubscribeEmail(token: string): Promise<boolean> {
@@ -331,7 +383,7 @@ export async function getDelivery(
 /** Confirmed subscribers as of a moment, so an email goes to the list the owner approved it for. */
 export async function newsletterRecipients(
   confirmedBefore: string,
-): Promise<AsyncIterable<Pick<EmailSubscriber, "id" | "email">>> {
+): Promise<AsyncIterable<Pick<EmailSubscriber, "id" | "email" | "preferences">>> {
   return (await collections()).subscribers
     .find({
       status: "active",

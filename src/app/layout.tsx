@@ -7,6 +7,7 @@ import "@fontsource-variable/source-sans-3/wght-italic.css";
 import "./globals.css";
 import "./publication.css";
 import "./newsroom.css";
+import "./signup.css";
 import { brand } from "@/modules/domain/brand";
 import { publicSiteUrl } from "@/lib/public-urls";
 
