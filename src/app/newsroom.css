@@ -483,6 +483,20 @@
 .daily-story-top p {
   font-size: 1.125rem;
 }
+.daily-story-text a,
+.daily-cover a {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.daily-cover {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+.daily-cover:empty {
+  display: none;
+}
 .daily-check {
   padding: 1rem 1.25rem;
   background: var(--color-warn-soft);

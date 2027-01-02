@@ -16,6 +16,7 @@ import { completeMediaUpload, createMediaAsset, failMediaUpload } from "@/module
 import type { StoryInput } from "@/modules/newsroom/story";
 import type { SourcePicture } from "./contracts";
 import { download } from "./source-page";
+import { suitsCover } from "./story-picture";
 
 export function pictureStorageReady(): boolean {
   try {
@@ -151,17 +152,25 @@ No words, letters, numbers, logos, brand marks, flags, screenshots or recognisab
   };
 }
 
-/** Copies a source's lead picture after the owner has confirmed permission to use it. */
-export async function copySourcePicture(
+type PictureTarget = { actorId: string; storyId: string; headline: string };
+
+const downloadPicture = async (picture: SourcePicture) =>
+  (
+    await download(picture.url, {
+      accept: "image/webp,image/png,image/jpeg",
+      type: /^image\/(webp|png|jpe?g)/i,
+      maxBytes: 8_000_000,
+    })
+  ).bytes;
+
+function saveSourcePicture(
+  bytes: Buffer,
+  kind: MediaKind,
   picture: SourcePicture,
-  input: { actorId: string; storyId: string; headline: string },
+  input: PictureTarget,
+  licence: string,
 ): Promise<MediaAsset> {
-  const { bytes } = await download(picture.url, {
-    accept: "image/webp,image/png,image/jpeg",
-    type: /^image\/(webp|png|jpe?g)/i,
-    maxBytes: 8_000_000,
-  });
-  return savePicture(bytes, "content", {
+  return savePicture(bytes, kind, {
     uploadedBy: input.actorId,
     storyId: input.storyId,
     alt: (picture.alt || input.headline).slice(0, 500),
@@ -169,7 +178,52 @@ export async function copySourcePicture(
     credit: `Picture: ${picture.publisher}`.slice(0, 300),
     creator: picture.publisher.slice(0, 160),
     copyrightOwner: picture.publisher.slice(0, 200),
-    licence: "Used with permission confirmed by the site owner",
+    licence,
     sourceUrl: picture.pageUrl,
   });
+}
+
+/** Copies a source's lead picture after the owner has confirmed permission to use it. */
+export async function copySourcePicture(
+  picture: SourcePicture,
+  input: PictureTarget,
+): Promise<MediaAsset> {
+  return saveSourcePicture(
+    await downloadPicture(picture),
+    "content",
+    picture,
+    input,
+    "Used with permission confirmed by the site owner",
+  );
+}
+
+/**
+ * Uses a source's lead picture as the cover, credited and linked. The owner asked for this on
+ * 2027-01-02. Nobody has checked the licence, so the record says so.
+ */
+export async function createSourceCover(
+  picture: SourcePicture,
+  input: PictureTarget,
+): Promise<NonNullable<StoryInput["hero"]>> {
+  const bytes = await downloadPicture(picture);
+  const { autoOrient } = await sharp(bytes).metadata();
+  if (!suitsCover(picture.url, autoOrient.width, autoOrient.height))
+    throw new Error("PICTURE_UNSUITABLE");
+  const licence = "Source picture, credited. Licence not checked";
+  const asset = await saveSourcePicture(bytes, "covers", picture, input, licence);
+  return {
+    src: publicMediaPath(asset.id),
+    mediaAssetId: asset.id,
+    alt: asset.alt,
+    width: asset.width!,
+    height: asset.height!,
+    caption: asset.caption || asset.alt,
+    credit: asset.credit!,
+    rightsStatus: "approved",
+    originUrl: picture.pageUrl,
+    creator: asset.creator,
+    licence,
+    verificationNote:
+      "Copied from the source page at the owner's direction, with credit. No licence was checked. The owner sees it before publication and can replace it.",
+  };
 }

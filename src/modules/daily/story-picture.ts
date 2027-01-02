@@ -1,6 +1,14 @@
 import { publicMediaPath, type MediaAsset } from "@/modules/media/contracts";
 import type { StoryInput } from "@/modules/newsroom/story";
 
+/** Whether a source's picture is large and wide enough for a cover, and not a site's logo. */
+export function suitsCover(url: string, width = 0, height = 0): boolean {
+  if (/logo|favicon|placeholder|default[-_]?(image|share|og|social)/i.test(new URL(url).pathname))
+    return false;
+  const shape = width / height;
+  return width >= 600 && shape >= 1.2 && shape <= 2.4;
+}
+
 /** Puts a picture after the first paragraph and keeps every citation on its own paragraph. */
 export function withSourcePicture(story: StoryInput, asset: MediaAsset): StoryInput {
   const first = story.document.content.findIndex((block) => block.type === "paragraph");

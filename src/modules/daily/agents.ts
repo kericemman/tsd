@@ -34,6 +34,8 @@ export const writtenStorySchema = z.object({
         heading: z.string().trim().max(90).nullable(),
         text: z.string().trim().min(20).max(1200),
         sourceIds: z.array(z.string()).min(1),
+        /** Words in the text that credit or quote a source, which become a link to it. */
+        links: z.array(z.object({ text: z.string(), sourceId: z.string() })),
       }),
     )
     .min(3)
@@ -72,11 +74,20 @@ export const writtenStoryJson = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["heading", "text", "sourceIds"],
+        required: ["heading", "text", "sourceIds", "links"],
         properties: {
           heading: { type: ["string", "null"] },
           text: string,
           sourceIds: { type: "array", items: string },
+          links: {
+            type: "array",
+            items: {
+              type: "object",
+              additionalProperties: false,
+              required: ["text", "sourceId"],
+              properties: { text: string, sourceId: string },
+            },
+          },
         },
       },
     },
@@ -103,6 +114,7 @@ Write one original article from the supplied reports.
 - Open with what happened and why a reader should care. The last paragraph must explain what it means for ordinary people or businesses, in at most 50 words, with the heading "${whyItMattersHeading}". Mention Kenya or Africa only when the reports give a reason to.
 - When a story is about law, money, safety or health, state bans, limits and warnings as plainly as the reports do, and keep those that change what a reader may do. Never soften them or suggest a way around them.
 - Write 5 to 9 paragraphs of 2 to 4 sentences, fewer when the reports say little. Where the reports allow it, cover why it happened, who is affected, the benefits, the costs or risks, and what happens next. Word your own analysis as analysis, with words such as "could" or "may", and keep it to what follows from the reports. Give a short heading to at most 4 paragraphs and null to the rest. In sourceIds, list the reports that support each paragraph.
+- links: whenever a paragraph says who said, announced, reported or published something, name them in the sentence and add a link: text is the exact 2 to 8 words copied from your paragraph that credit them, such as "the central bank said", and sourceId is the report those words come from. Credit whoever said it, not only the publication. At least two paragraphs need a link when the reports allow it. Use an empty list for a paragraph that credits nobody.
 - headline: plain and specific, under 90 characters, no clickbait. standfirst: one sentence.
 - emailSummary: two plain sentences for the daily email that make sense without the article.
 - coverIdea: one simple scene or object for an illustration. No real people, logos, brand names, flags or text.
@@ -267,7 +279,7 @@ export function storyParts(story: WrittenStory): { part: string; text: string }[
       ? [
           {
             part: "eligibility",
-            text: "Some applicants from Africa can apply, such as people, startups, companies or institutions in an African country.",
+            text: "At least one kind of applicant based in an African country can apply. Which kind does not matter here: a startup, an institution or a person is enough.",
           },
         ]
       : []),
@@ -309,6 +321,43 @@ function numbers(text: string): string[] {
 export function unknownNumbers(text: string, reports: SourceReport[]): string[] {
   const known = new Set(reports.flatMap((item) => numbers(`${item.title} ${item.text}`)));
   return [...new Set(numbers(text))].filter((value) => !known.has(value));
+}
+
+type TextNode = {
+  type: "text";
+  text: string;
+  marks?: { type: "link"; attrs: { href: string } }[];
+};
+
+/** Turns chosen words into links. Words that are not in the text, or overlap, are ignored. */
+export function linkText(text: string, links: { text: string; url: string }[]): TextNode[] {
+  const found: { start: number; end: number; url: string }[] = [];
+  const inWord = /[\p{L}\p{N}]/u;
+  for (const { text: phrase, url } of links) {
+    const words = phrase.trim();
+    // A whole sentence as a link is hard to read.
+    if (words.length < 2 || words.length > 100) continue;
+    for (let start = text.indexOf(words); start >= 0; start = text.indexOf(words, start + 1)) {
+      const end = start + words.length;
+      if (inWord.test(text[start - 1] ?? "") || inWord.test(text[end] ?? "")) continue;
+      if (!found.some((link) => start < link.end && end > link.start))
+        found.push({ start, end, url });
+      break;
+    }
+  }
+  const nodes: TextNode[] = [];
+  let position = 0;
+  for (const { start, end, url } of found.sort((a, b) => a.start - b.start)) {
+    if (start > position) nodes.push({ type: "text", text: text.slice(position, start) });
+    nodes.push({
+      type: "text",
+      text: text.slice(start, end),
+      marks: [{ type: "link", attrs: { href: url } }],
+    });
+    position = end;
+  }
+  if (position < text.length) nodes.push({ type: "text", text: text.slice(position) });
+  return nodes;
 }
 
 export type CheckedStory =
@@ -373,12 +422,13 @@ export function applyVerification(
   const notes: string[] = [];
   for (const { part, text } of storyParts(story).filter((item) => item.part in partNames)) {
     const ruling = rule(part, text);
-    if (ruling.verdict === "unsupported")
+    // Who can apply is a judgement the owner can make from the official page.
+    if (ruling.verdict === "unsupported" && part !== "eligibility")
       return {
         outcome: "held",
         reason: `The ${partNames[part]} is not backed by the sources. ${ruling.note}`.trim(),
       };
-    if (ruling.verdict === "check")
+    if (ruling.verdict !== "supported")
       notes.push(
         `Check the ${partNames[part]}: ${ruling.note || "the wording may be too strong."}`,
       );
@@ -386,6 +436,7 @@ export function applyVerification(
   const blocks: EditorDocument["content"] = [];
   const citations: StoryInput["citations"] = [];
   const video = videos.find((item) => item.videoId === story.videoId);
+  const linked = new Set<string>();
   let kept = 0;
   let removed = 0;
   let pendingHeading: string | null = null;
@@ -414,7 +465,19 @@ export function applyVerification(
       pendingHeading = null;
     }
     const blockIndex = blocks.length;
-    blocks.push({ type: "paragraph", content: [{ type: "text", text: paragraph.text }] });
+    const cites = reports.filter((report) => paragraph.sourceIds.includes(report.id));
+    const content = linkText(paragraph.text, [
+      ...paragraph.links.flatMap((link) => {
+        const report = cites.find((item) => item.id === link.sourceId);
+        return report ? [{ text: link.text, url: report.url }] : [];
+      }),
+      // A publication named in the text gets its link even when the writer forgot it.
+      ...cites
+        .filter((report) => !linked.has(report.url))
+        .map((report) => ({ text: report.publisher, url: report.url })),
+    ]);
+    for (const node of content) if (node.marks) linked.add(node.marks[0].attrs.href);
+    blocks.push({ type: "paragraph", content });
     for (const sourceId of new Set(paragraph.sourceIds)) citations.push({ blockIndex, sourceId });
     kept += 1;
     if (kept === 2 && video) blocks.push({ type: "youtube", attrs: video });
@@ -449,9 +512,12 @@ export function applyVerification(
   for (const sourceId of cited) citations.push({ blockIndex: blocks.length, sourceId });
   blocks.push({
     type: "paragraph",
-    content: [
-      { type: "text", text: `${sourceStatement(publishers)} ${verification.authenticity}` },
-    ],
+    content: linkText(
+      `${sourceStatement(publishers)} ${verification.authenticity}`,
+      reports
+        .filter((report) => cited.has(report.id))
+        .map((report) => ({ text: report.publisher, url: report.url })),
+    ),
   });
   const slug = slugFromHeadline(story.headline);
   if (!slug) return { outcome: "held", reason: "The headline cannot be used as a web address." };

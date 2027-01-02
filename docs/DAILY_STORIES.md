@@ -6,7 +6,7 @@ The short route from trending news to a published story and a daily email. The o
 2. **Pick.** At the chosen hour, headlines about the same event are grouped. Stories covered by several publications rank first, and Kenyan and African stories get a head start. That is judged by the places and companies named in the headline and summary, not by where the publisher is based.
 3. **Research and write.** The researcher agent reads up to three source pages and writes a plain-language article.
 4. **Verify.** A separate verifier agent checks every part against the sources. Unsupported paragraphs are removed. A story is held back when its headline, introduction or email summary is unsupported. It also writes the closing section "How well confirmed is this?", which readers and the owner both see. Code also flags figures that no source contains.
-5. **Pictures and video.** OpenAI makes a cover illustration. Readers see "Illustration"; the newsroom keeps the record that it is AI-made. A YouTube video embedded in a source can be embedded in the story. A source's own picture is added only when the owner ticks that they have permission.
+5. **Pictures and video.** The cover is the source's own lead picture, with credit, when it is at least 600 pixels wide and not a logo. Nobody checks its licence, and the Today page says so; one button there makes an AI cover instead. Only a story without a usable source picture gets an OpenAI illustration. Readers see "Illustration"; the newsroom keeps the record that it is AI-made. A YouTube video embedded in a source can be embedded in the story. A source's picture is added inside the text only when the owner ticks that they have permission.
 6. **Approve.** Each approval is saved for the version that was read, so an edited story waits again.
    Nothing is public until the owner presses Publish.
 7. **Email.** "Publish and send email" queues one email to confirmed subscribers. Each person gets it at most once.
@@ -42,7 +42,7 @@ The owner's rules and examples on the Writing style page (`/newsroom/editorial-v
 
 `npm run daily:topics -- ai fintech opportunities` prepares one story for each section named and adds them to today's page. `npm run daily:topics -- --list` shows what would be picked, without AI. Sections are recognised by words in the headline (`src/modules/daily/topics.ts`).
 
-Opportunities come from two sites that list openings for Africans. A story is held when the sources do not say that Africans can apply, or when the closing date has passed. The owner is reminded to open the application link.
+Opportunities come from two sites that list openings for Africans. A story is held when the writer finds nothing that says Africans can apply, or when the closing date has passed. The owner is reminded to open the application link.
 
 ## Trying it once
 

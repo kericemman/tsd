@@ -9,8 +9,8 @@ import { insertProductionDraft } from "@/modules/newsroom/store";
 import { newDraft, storyRecordSchema } from "@/modules/newsroom/story";
 import { getEditorialProfile } from "@/modules/production/editorial-profile";
 import { applyVerification, researchStory, verifyStory, type SourceReport } from "./agents";
-import type { DailyItem, DailyRun } from "./contracts";
-import { createCover, pictureStorageReady } from "./pictures";
+import type { DailyItem, DailyRun, SourcePicture } from "./contracts";
+import { createCover, createSourceCover, pictureStorageReady } from "./pictures";
 import { fetchSourcePage, fetchVideo, type SourcePage, type SourceVideo } from "./source-page";
 import {
   addDailyItems,
@@ -46,6 +46,7 @@ export type DailyTools = {
   page: (url: string) => Promise<SourcePage>;
   video: (id: string) => Promise<SourceVideo | null>;
   cover: typeof createCover;
+  sourceCover: typeof createSourceCover;
   coversReady: () => boolean;
   runtime?: StructuredTaskRuntime;
 };
@@ -53,6 +54,7 @@ const liveTools: DailyTools = {
   page: fetchSourcePage,
   video: fetchVideo,
   cover: createCover,
+  sourceCover: createSourceCover,
   coversReady: pictureStorageReady,
 };
 
@@ -74,18 +76,18 @@ const blocking = new Set([
 async function gather(candidates: CandidateRecord[], tools: DailyTools) {
   const reports: SourceReport[] = [];
   const videoIds: string[] = [];
-  let picture: DailyItem["sourcePicture"];
+  const pictures: SourcePicture[] = [];
   let applyUrl: string | undefined;
   for (const candidate of candidates.slice(0, 3)) {
     const page = await tools.page(candidate.canonicalUrl).catch(() => null);
     const text =
       page && page.text.length > candidate.summary.length ? page.text : candidate.summary;
-    if (!picture && page?.picture)
-      picture = {
+    if (page?.picture)
+      pictures.push({
         ...page.picture,
         publisher: candidate.sourceName,
         pageUrl: candidate.canonicalUrl,
-      };
+      });
     applyUrl ??= page?.applyUrl;
     videoIds.push(...(page?.videoIds ?? []));
     if (text.trim())
@@ -103,7 +105,25 @@ async function gather(candidates: CandidateRecord[], tools: DailyTools) {
   const videos = (
     await Promise.all([...new Set(videoIds)].slice(0, 3).map((id) => tools.video(id)))
   ).filter((video): video is SourceVideo => Boolean(video));
-  return { reports, videos, picture, applyUrl };
+  return { reports, videos, pictures, applyUrl };
+}
+
+/** Makes an AI cover within the daily limit and settles its real cost. */
+export function makeAiCover(
+  input: { actorId: string; storyId: string; idea: string; authorize: () => Promise<void> },
+  cover: typeof createCover = createCover,
+) {
+  return cover({
+    ...input,
+    reserveBudget: () => reserveDailyBudget(coverCents),
+    recordUsage: async (tokens) => {
+      // One more cent covers the prompt. Without a token count the full amount stays set aside.
+      if (tokens)
+        await addDailySpend(
+          Math.ceil((tokens * imageOutputCentsPerMillion) / 1_000_000) + 1 - coverCents,
+        );
+    },
+  });
 }
 
 async function writeStory(
@@ -113,7 +133,7 @@ async function writeStory(
   covers: boolean,
   tools: DailyTools,
 ): Promise<boolean> {
-  const { reports, videos, picture, applyUrl } = await gather(candidates, tools);
+  const { reports, videos, pictures, applyUrl } = await gather(candidates, tools);
   // A headline alone is not enough to write from without inventing the rest.
   if (reports.reduce((total, report) => total + report.text.length, 0) < 300) {
     await updateDailyItem(run.id, item.id, {
@@ -149,30 +169,45 @@ async function writeStory(
   const draft = newDraft(checked.input);
   const notes = [...checked.notes];
   let hero: typeof draft.hero;
-  if (covers && tools.coversReady())
-    try {
-      hero = await tools.cover({
-        actorId: dailyActorId,
-        storyId: draft.id,
-        idea: checked.coverIdea,
-        authorize: assertDailyEnabled,
-        reserveBudget: () => reserveDailyBudget(coverCents),
-        recordUsage: async (tokens) => {
-          // One more cent covers the prompt. Without a token count the full amount stays set aside.
-          if (tokens)
-            await addDailySpend(
-              Math.ceil((tokens * imageOutputCentsPerMillion) / 1_000_000) + 1 - coverCents,
-            );
-        },
-      });
-    } catch (error) {
-      // A missing picture never holds a story back.
-      notes.push(
-        error instanceof Error && error.message === "DAILY_BUDGET_USED"
-          ? "No cover picture: today's AI budget is used up."
-          : "No cover picture: it could not be created this time.",
-      );
+  // Readers can only follow a picture to a source that the story lists.
+  const listed = pictures.filter((picture) =>
+    draft.sources.some((source) => source.url === picture.pageUrl),
+  );
+  let sourcePicture = listed[0];
+  if (covers && tools.coversReady()) {
+    for (const picture of listed) {
+      hero = await tools
+        .sourceCover(picture, {
+          actorId: dailyActorId,
+          storyId: draft.id,
+          headline: draft.headline,
+        })
+        .catch(() => undefined);
+      if (!hero) continue;
+      sourcePicture = picture;
+      break;
     }
+    // Only a story whose sources have no usable picture costs an AI cover.
+    if (!hero)
+      try {
+        hero = await makeAiCover(
+          {
+            actorId: dailyActorId,
+            storyId: draft.id,
+            idea: checked.coverIdea,
+            authorize: assertDailyEnabled,
+          },
+          tools.cover,
+        );
+      } catch (error) {
+        // A missing picture never holds a story back.
+        notes.push(
+          error instanceof Error && error.message === "DAILY_BUDGET_USED"
+            ? "No cover picture: today's AI budget is used up."
+            : "No cover picture: it could not be created this time.",
+        );
+      }
+  }
   const story = storyRecordSchema.parse({
     ...draft,
     ...(hero ? { hero } : {}),
@@ -191,7 +226,8 @@ async function writeStory(
     emailSummary: checked.emailSummary,
     notes,
     removedParagraphs: checked.removedParagraphs,
-    sourcePicture: picture,
+    sourcePicture,
+    coverIdea: checked.coverIdea,
   });
   return true;
 }

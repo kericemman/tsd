@@ -119,6 +119,8 @@ async function main() {
               heading: index === 2 ? "What it means for you" : null,
               text,
               sourceIds: evidence.reports.map((report) => report.id),
+              links:
+                index === 1 ? [{ text: "the company says", sourceId: evidence.reports[0].id }] : [],
             })),
             emailSummary: `${title}. It could bring a steady connection to places that have none.`,
             coverIdea: "A small satellite dish on a village roof at sunrise",
@@ -149,6 +151,23 @@ async function main() {
       attribution: "Example Channel",
     }),
     coversReady: () => true,
+    // Only the Nigerian story's source has a picture that can be used.
+    sourceCover: async (picture: { url: string; publisher: string; pageUrl: string }) => {
+      if (!picture.pageUrl.endsWith("/2")) throw new Error("PICTURE_UNSUITABLE");
+      return {
+        src: "https://news.example.org/lead.jpg",
+        alt: "The launch",
+        width: 1200,
+        height: 630,
+        caption: "The launch",
+        credit: `Picture: ${picture.publisher}`,
+        rightsStatus: "approved" as const,
+        originUrl: picture.pageUrl,
+        creator: picture.publisher,
+        licence: "Source picture, credited. Licence not checked",
+        verificationNote: "Test source picture for the daily flow.",
+      };
+    },
     cover: async ({ reserveBudget }: { reserveBudget: () => Promise<void> }) => {
       await reserveBudget();
       if (!process.env.TEST_COVER_URL) throw new Error("PROVIDER_FAILURE");
@@ -188,7 +207,32 @@ async function main() {
   const draft = (await getNewsroomStory(ready[0].storyId!))!;
   assert.equal(draft.status, "ready_for_review");
   assert.equal(await getPublicStory(draft.slug), null, "nothing is public before approval");
+  const text = JSON.stringify(draft.document);
+  assert.match(text, /"text":"the company says","marks":\[\{"type":"link"/);
+  const electric = (await getNewsroomStory(ready[1].storyId!))!;
+  assert.equal(electric.hero?.credit, "Picture: Techpoint Africa");
   if (process.env.STOP_AT_REVIEW) return;
+
+  const { replaceDailyCover } = await import("../src/modules/daily/cover");
+  const swap = { runId: run.id, itemId: ready[1].id, revision: electric.revision };
+  await assert.rejects(
+    replaceDailyCover({ ...swap, revision: 99, from: "ai" }, owner, tools),
+    /REVISION_CONFLICT/,
+  );
+  let idea = "";
+  const aiCover = async (input: { idea: string; reserveBudget: () => Promise<void> }) => {
+    idea = input.idea;
+    await input.reserveBudget();
+    return { ...electric.hero!, caption: "Illustration", generated: true };
+  };
+  const spent = await store.dailySpend();
+  await replaceDailyCover({ ...swap, from: "ai" }, owner, { ...tools, cover: aiCover });
+  assert.match(idea, /satellite dish/);
+  assert.equal(await store.dailySpend(), spent + 10);
+  const swapped = (await getNewsroomStory(electric.id))!;
+  assert.equal(swapped.hero?.generated, true);
+  await replaceDailyCover({ ...swap, revision: swapped.revision, from: "source" }, owner, tools);
+  assert.equal((await getNewsroomStory(electric.id))!.hero?.credit, "Picture: Techpoint Africa");
 
   for (const [index, address] of ["a", "b", "c", "d"].entries()) {
     const { token } = await email.requestEmailSubscription(`${address}@example.com`);

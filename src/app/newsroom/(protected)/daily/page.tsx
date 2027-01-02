@@ -63,6 +63,13 @@ export default async function DailyPage() {
                     alt: story.hero.alt,
                     width: story.hero.width,
                     height: story.hero.height,
+                    from: story.hero.generated
+                      ? ("ai" as const)
+                      : story.sources.some((source) => source.url === story.hero?.originUrl)
+                        ? ("source" as const)
+                        : undefined,
+                    publisher: story.hero.creator,
+                    pageUrl: story.hero.originUrl,
                   }
                 : undefined,
             }

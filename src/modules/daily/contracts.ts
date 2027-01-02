@@ -41,7 +41,10 @@ export type DailyItem = {
   /** What the verifier wants the owner to look at. */
   notes: string[];
   removedParagraphs: number;
+  /** A picture from the story's own sources, used or offered as the cover. */
   sourcePicture?: SourcePicture;
+  /** The scene for an AI cover, kept so that one can still be made later. */
+  coverIdea?: string;
   error?: string;
   /** The owner's yes to one version. An edit after it makes the story wait for approval again. */
   approval?: { revision: number; at: string; by: string };

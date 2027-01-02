@@ -19,7 +19,16 @@ export type DailyStoryView = DailyItem & {
     category: string;
     blocks: ArticleBlock[];
     sources: PublicSource[];
-    cover?: { src: string; alt: string; width: number; height: number };
+    cover?: {
+      src: string;
+      alt: string;
+      width: number;
+      height: number;
+      /** Undefined for a picture the owner chose in the editor. */
+      from?: "source" | "ai";
+      publisher?: string;
+      pageUrl?: string;
+    };
   };
 };
 type RunView = Pick<DailyRun, "id" | "day" | "status" | "error" | "email"> & { isToday: boolean };
@@ -57,6 +66,7 @@ const problems: Record<string, string> = {
   PUBLICATION_NOT_LIVE: "The website is not live yet, so nothing can be published.",
   FORBIDDEN: "Only the owner can do this.",
   EMAIL_NOT_CONFIGURED: "Email sending is not set up on the server.",
+  PICTURE_UNSUITABLE: "The source's picture could not be used: it is missing, too small or a logo.",
   SOME_NOT_SENT: "Some emails could not be sent.",
 };
 const explain = (code: string) => problems[code] ?? "Something went wrong. Try again shortly.";
@@ -64,21 +74,33 @@ const explain = (code: string) => problems[code] ?? "Something went wrong. Try a
 const call = <T,>(path: string, method: "POST" | "PATCH", body?: unknown) =>
   send<T>(`/api/newsroom/daily${path}`, body, { method, problems });
 
+type Parts = Extract<ArticleBlock, { kind: "paragraph" }>["parts"];
+const words = (parts: Parts) =>
+  parts.map((part, index) =>
+    part.href && /^https?:/i.test(part.href) ? (
+      <a key={index} href={part.href} target="_blank" rel="noopener noreferrer">
+        {part.text}
+      </a>
+    ) : (
+      part.text
+    ),
+  );
+
 function plain(block: ArticleBlock): React.ReactNode {
   switch (block.kind) {
     case "heading":
       return <h3>{block.text}</h3>;
     case "paragraph":
-      return <p>{block.parts.map((part) => part.text).join("")}</p>;
+      return <p>{words(block.parts)}</p>;
     case "quote":
       return <blockquote>{block.text}</blockquote>;
     case "callout":
-      return <p>{block.parts.map((part) => part.text).join("")}</p>;
+      return <p>{words(block.parts)}</p>;
     case "list":
       return (
         <ul>
           {block.items.map((parts, index) => (
-            <li key={index}>{parts.map((part) => part.text).join("")}</li>
+            <li key={index}>{words(parts)}</li>
           ))}
         </ul>
       );
@@ -248,6 +270,18 @@ export function DailyDesk({
         ? "Approved. Here is the next story."
         : "Approved. Every story is decided, so you can publish.";
     });
+  const changeCover = (item: DailyStoryView, from: "source" | "ai") =>
+    act(async () => {
+      await call("/cover", "POST", {
+        runId: run!.id,
+        itemId: item.id,
+        revision: item.story!.revision,
+        from,
+      });
+      setOpenId(item.id);
+      setPictures((ids) => ids.filter((id) => id !== item.id));
+      return "The cover is changed. Look at it, then approve the story.";
+    });
   const stepNow = working ? 1 : ready.length ? (undecided ? 2 : 3) : published.length ? 3 : 0;
   const steps = [
     {
@@ -377,6 +411,56 @@ export function DailyDesk({
                 />
               )}
             </div>
+            {setup.picturesReady && (
+              <div className="daily-cover">
+                {current.story.cover?.from === "source" ? (
+                  <>
+                    <p>
+                      The cover is{" "}
+                      <a
+                        href={current.story.cover.pageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {current.story.cover.publisher}&apos;s picture
+                      </a>
+                      , shown with credit. Nobody has checked that you may use it.
+                    </p>
+                    <button
+                      type="button"
+                      className="nr-button"
+                      disabled={pending}
+                      onClick={() => void changeCover(current, "ai")}
+                    >
+                      Make an AI cover instead
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    {!current.story.cover && (
+                      <button
+                        type="button"
+                        className="nr-button"
+                        disabled={pending}
+                        onClick={() => void changeCover(current, "ai")}
+                      >
+                        Make an AI cover
+                      </button>
+                    )}
+                    {current.sourcePicture && (
+                      <button
+                        type="button"
+                        className="nr-button"
+                        disabled={pending}
+                        onClick={() => void changeCover(current, "source")}
+                      >
+                        Use {current.sourcePicture.publisher}&apos;s picture as the cover
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             {current.notes.length > 0 ? (
               <div className="daily-check">
                 <strong>
@@ -419,28 +503,30 @@ export function DailyDesk({
                 </>
               )}
             </div>
-            {current.sourcePicture && setup.picturesReady && (
-              <label className="nr-check">
-                <input
-                  type="checkbox"
-                  checked={pictures.includes(current.id)}
-                  onChange={(event) =>
-                    setPictures((ids) =>
-                      event.target.checked
-                        ? [...ids, current.id]
-                        : ids.filter((id) => id !== current.id),
-                    )
-                  }
-                />
-                <span>
-                  Add{" "}
-                  <a href={current.sourcePicture.url} target="_blank" rel="noopener noreferrer">
-                    {current.sourcePicture.publisher}&apos;s picture
-                  </a>{" "}
-                  with credit. I have permission to use it.
-                </span>
-              </label>
-            )}
+            {current.sourcePicture &&
+              setup.picturesReady &&
+              current.story.cover?.from !== "source" && (
+                <label className="nr-check">
+                  <input
+                    type="checkbox"
+                    checked={pictures.includes(current.id)}
+                    onChange={(event) =>
+                      setPictures((ids) =>
+                        event.target.checked
+                          ? [...ids, current.id]
+                          : ids.filter((id) => id !== current.id),
+                      )
+                    }
+                  />
+                  <span>
+                    Add{" "}
+                    <a href={current.sourcePicture.url} target="_blank" rel="noopener noreferrer">
+                      {current.sourcePicture.publisher}&apos;s picture
+                    </a>{" "}
+                    with credit. I have permission to use it.
+                  </span>
+                </label>
+              )}
             <div className="daily-actions">
               {isApproved(current) ? (
                 <>
@@ -689,7 +775,10 @@ function DailySettingsForm({
             checked={values.covers}
             onChange={(event) => setValues({ ...values, covers: event.target.checked })}
           />
-          <span>Make a cover picture for each story</span>
+          <span>
+            Add a cover to each story: the source&apos;s picture when there is one, or else an AI
+            illustration
+          </span>
         </label>
         <div className="daily-actions">
           <button type="submit" className="nr-button nr-button-primary" disabled={busy}>

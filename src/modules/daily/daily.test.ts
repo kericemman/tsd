@@ -5,6 +5,7 @@ import { newDraft } from "@/modules/newsroom/story";
 import type { MediaAsset } from "@/modules/media/contracts";
 import {
   applyVerification,
+  linkText,
   storyParts,
   unknownNumbers,
   writtenStoryJson,
@@ -14,7 +15,7 @@ import {
 } from "./agents";
 import { dailyRunDue, nairobiClock } from "./contracts";
 import { renderDailyEmail } from "./newsletter";
-import { withSourcePicture } from "./story-picture";
+import { suitsCover, withSourcePicture } from "./story-picture";
 import { readSourcePage } from "./source-page";
 import { matchesTopic } from "./topics";
 import type { CandidateRecord } from "@/modules/collector/store";
@@ -166,16 +167,19 @@ const written: WrittenStory = {
       heading: null,
       text: "Safaricom will connect 1,200 homes in Turkana by satellite.",
       sourceIds: [sourceId],
+      links: [],
     },
     {
       heading: "What it costs",
       text: "The pilot costs Sh50 million, the report says.",
       sourceIds: [sourceId],
+      links: [],
     },
     {
       heading: "What is next",
       text: "The company will cover the whole country by June.",
       sourceIds: [sourceId],
+      links: [],
     },
   ],
   emailSummary: "Safaricom is testing satellite internet in Turkana. It will reach 1,200 homes.",
@@ -208,7 +212,14 @@ test("unsupported paragraphs are removed with their heading and the rest passes 
   );
   const body = JSON.stringify(result.input.document);
   assert.ok(!body.includes("What is next"));
-  assert.ok(body.includes("one report, by Example News. We have not confirmed it separately."));
+  assert.ok(
+    /by Example News. We have not confirmed it separately\./.test(
+      result.input.document.content
+        .flatMap((block) => (block.type === "paragraph" ? block.content : []))
+        .map((node) => node.text)
+        .join(""),
+    ),
+  );
   assert.equal(
     checkStoryQuality(newDraft(result.input)).filter((issue) => issue.blocking).length,
     0,
@@ -324,7 +335,8 @@ test("an opportunity needs an open deadline, African applicants and an applicati
   const unproven = checks.map((item) =>
     item.part === "eligibility" ? { ...item, verdict: "unsupported" as const } : item,
   );
-  assert.equal(check(grant, undefined, unproven).outcome, "held");
+  const doubtful = check(grant, undefined, unproven);
+  assert.ok(doubtful.outcome === "ready" && doubtful.notes.some((note) => /can apply/.test(note)));
 });
 
 test("sections are recognised by the headline, and opportunities must be about technology", () => {
@@ -355,4 +367,52 @@ test("the format sent to the AI service names every field the writer must return
     Object.keys(writtenStoryJson.properties).sort(),
     Object.keys(writtenStorySchema.shape).sort(),
   );
+});
+
+test("words that credit a source link to it inside the paragraph", () => {
+  const url = "https://example.org/report";
+  assert.deepEqual(linkText("Prices fell, the bank said.", [{ text: "the bank said", url }]), [
+    { type: "text", text: "Prices fell, " },
+    { type: "text", text: "the bank said", marks: [{ type: "link", attrs: { href: url } }] },
+    { type: "text", text: "." },
+  ]);
+  // Words that are missing, inside another word or already linked change nothing.
+  const plain = [{ type: "text" as const, text: "Airtel's Verged prices" }];
+  assert.deepEqual(
+    linkText("Airtel's Verged prices", [
+      { text: "Verge", url },
+      { text: "the bank", url },
+    ]),
+    plain,
+  );
+  const overlap = linkText("the bank said", [
+    { text: "the bank said", url },
+    { text: "bank", url },
+  ]);
+  assert.equal(overlap.length, 1);
+
+  const story = structuredClone(written);
+  story.paragraphs[1].links = [
+    { text: "the report says", sourceId },
+    { text: "Sh50 million", sourceId: "unknown" },
+  ];
+  const result = applyVerification(story, allSupported, reports, [], "a");
+  assert.equal(result.outcome, "ready");
+  if (result.outcome !== "ready") return;
+  const links = result.input.document.content.flatMap((block) =>
+    block.type === "paragraph" ? block.content.filter((node) => node.marks?.length) : [],
+  );
+  // The second one is the publisher's name in the closing section about the sources.
+  assert.deepEqual(
+    links.map((node) => node.text),
+    ["the report says", reports[0].publisher],
+  );
+});
+
+test("only a large, wide source picture that is not a logo becomes a cover", () => {
+  assert.equal(suitsCover("https://example.org/a.jpg", 1200, 630), true);
+  assert.equal(suitsCover("https://example.org/a.jpg", 400, 225), false);
+  assert.equal(suitsCover("https://example.org/a.jpg", 1000, 1000), false);
+  assert.equal(suitsCover("https://example.org/site-logo.png", 1200, 630), false);
+  assert.equal(suitsCover("https://example.org/a.jpg"), false);
 });
