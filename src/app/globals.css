@@ -379,7 +379,7 @@ textarea {
 
 /* Phase 2.1 public account and premium experience */
 .auth-page {
-  min-height: 75vh;
+  min-height: 100vh;
   display: grid;
   place-items: center;
   padding: clamp(1.25rem, 5vw, 4rem) 1rem;
@@ -1793,7 +1793,6 @@ main {
 
 .premium-hero {
   background: var(--color-paper);
-  border-bottom: 1px solid var(--color-border);
 }
 
 .premium-hero-grid {

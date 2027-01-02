@@ -56,9 +56,11 @@ export function PublicRegistrationForm({ returnTo, plan }: { returnTo: string; p
             : "Use at least 12 characters. A longer passphrase is easier to remember."}
       </p>
       <label className="auth-check">
-        <input type="checkbox" name="terms" value="yes" required /> I agree to the{" "}
-        <Link href="/terms">Terms</Link> and acknowledge the{" "}
-        <Link href="/privacy">Privacy Policy</Link>.
+        <input type="checkbox" name="terms" value="yes" required />
+        <span>
+          I agree to the <Link href="/terms">Terms</Link> and acknowledge the{" "}
+          <Link href="/privacy">Privacy Policy</Link>.
+        </span>
       </label>
       <button
         className="auth-submit"
