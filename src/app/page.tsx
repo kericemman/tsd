@@ -8,6 +8,7 @@ import {
   StoryCard,
   StoryRow,
 } from "@/components/publication-ui";
+import { EmailSignup } from "@/components/email-signup";
 import { brand } from "@/modules/domain/brand";
 import { publicFeatures } from "@/modules/publication/features";
 import { arrangeFrontPage } from "@/modules/publication/front-page";
@@ -100,40 +101,7 @@ export default async function HomePage() {
           )}
         </aside>
       )}
-      {process.env.EMAIL_SIGNUP_OPEN === "true" && (
-        <section
-          className="site-shell email-signup"
-          id="daily-email"
-          aria-labelledby="email-signup-title"
-        >
-          <div>
-            <h2 id="email-signup-title">The day’s tech news in one email</h2>
-            <p>Simple English, every day. Free.</p>
-          </div>
-          <form method="post" action="/api/email/signup">
-            <label htmlFor="email-signup">Email address</label>
-            <div>
-              <input id="email-signup" name="email" type="email" required autoComplete="email" />
-              <button type="submit">Sign up</button>
-            </div>
-            <label>
-              <input name="consent" type="checkbox" value="yes" required />
-              <span>
-                I agree to receive the free Tech Stories Daily email each day. I can unsubscribe at
-                any time.
-              </span>
-            </label>
-            <input
-              name="website"
-              tabIndex={-1}
-              autoComplete="off"
-              aria-hidden="true"
-              style={{ position: "absolute", left: "-9999px" }}
-            />
-            <p>Check your inbox to confirm your subscription.</p>
-          </form>
-        </section>
-      )}
+      {process.env.EMAIL_SIGNUP_OPEN === "true" && <EmailSignup />}
       {sections.length > 0 && (
         <div className="site-shell home-block home-columns">
           {sections.map((section) => (
